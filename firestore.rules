@@ -25,6 +25,11 @@ service cloud.firestore {
     function setupHecho() {
       return exists(/databases/$(database)/documents/config/setup);
     }
+    // Mantenimiento (soporte NEXORA): la primera cuenta que se creó. Acceso total;
+    // los administradores del cliente no la pueden cambiar ni desactivar.
+    function mantId() {
+      return get(/databases/$(database)/documents/config/setup).data.admin;
+    }
 
     // Usuarios. Cada quien lee el suyo; el administrador los maneja todos.
     // La única excepción es el primer administrador, que se crea a sí mismo
@@ -42,6 +47,7 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/config/setup));
       // Un administrador no se puede quitar a sí mismo el rol ni desactivarse.
       allow update: if esAdmin()
+        && (uid != mantId() || request.auth.uid == uid)
         && request.resource.data.rol in ['admin', 'ventas']
         && request.resource.data.activo is bool
         && request.resource.data.usuario == resource.data.usuario

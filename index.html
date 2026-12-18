@@ -185,6 +185,7 @@ const PRODUCTOS0 = [
 const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30 },
   tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
 const esAdmin = () => S.perfil?.rol === 'admin';
+const esMant = () => !!S.yo && S.yo.uid === S.mantId;   // Mantenimiento: soporte NEXORA, la primera cuenta creada
 const prod = id => S.productos.find(p => p.id === id);
 const cuesta = r => (r?.partes || []).reduce((s, x) => s + (+x.v || 0), 0);
 const costoDe = id => { const p = prod(id); return p ? cuesta(S.recetas[p.receta]) : 0; };   // en un set, la salida va incluida en el costo del set
@@ -214,7 +215,7 @@ async function mostrarEntrada(msg) {
     <label for="e-u">Usuario<input id="e-u" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label for="e-c">Clave<input id="e-c" type="password" autocomplete="current-password" required></label>
     <button class="b" type="submit">Entrar</button>${msg ? `<p class="q" role="alert">${esc(msg)}</p>` : ''}
-    <p class="q">Si olvidaste tu clave, pídele al administrador un usuario nuevo.</p></form>`
+    <p class="q">Si olvidaste tu clave, pídele al administrador un usuario nuevo.</p><p class="q" style="text-align:center">Funciona con NEXORA POS</p></form>`
   : `<form class="tarjeta" id="f-setup" novalidate><p class="logo">SUN GLOW</p><h2>Crear la cuenta de administrador</h2>
     <p class="q">Se hace una sola vez. Con esta cuenta se crean después los usuarios de quienes venden.</p>
     <label for="s-n">Tu nombre<input id="s-n" autocomplete="name" maxlength="40" required></label>
@@ -249,10 +250,11 @@ async function entrar(u) {
     const p = await getDoc(doc(db, 'usuarios', u.uid));
     if (!p.exists() || p.data().activo !== true) { await signOut(auth); return mostrarEntrada('Tu usuario no está activo. Habla con el administrador.'); }
     S.yo = u; S.perfil = { id: u.uid, ...p.data() };
+    try { S.mantId = (await getDoc(doc(db, 'config', 'setup'))).data()?.admin || null; } catch { S.mantId = null; }
     if (esAdmin()) await sembrar();
     escuchar();
     $('#carga').hidden = true; $('#entrada').hidden = true; $('#app').hidden = false;
-    $('#yo').textContent = `${S.perfil.nombre} · ${esAdmin() ? 'Administrador' : 'Ventas'}`;
+    $('#yo').textContent = `${S.perfil.nombre} · ${esMant() ? 'Mantenimiento NEXORA' : esAdmin() ? 'Administrador' : 'Ventas'}`;
     if (!tabs().includes(S.tab)) S.tab = 'Hoy';
     pintar(true);
   } catch (e) { aviso(errorTexto(e)); mostrarEntrada(); }
@@ -426,12 +428,12 @@ Clientas() {
   <div class="lista">${l.length ? l.map(c => `<div class="ped"><div class="lin"><h3>${esc(c.n)}</h3><b class="n">${pesos(c.v)}</b></div><p>${esc(c.u)}</p><p class="q">${[c.cel, c.ciu].filter(Boolean).map(esc).join(' · ')}${c.cel || c.ciu ? '. ' : ''}${c.q} ${c.q === 1 ? 'pedido' : 'pedidos'}, el último ${fechaCorta(c.f)}</p></div>`).join('') : '<p class="vacio">Las clientas aparecen aquí con su primer pedido.</p>'}</div>`;
 },
 Usuarios() {
-  const l = [...S.usuarios].sort((a, b) => (b.rol === 'admin') - (a.rol === 'admin') || a.nombre.localeCompare(b.nombre));
+  const l = S.usuarios.filter(u => u.id !== S.mantId || esMant()).sort((a, b) => (b.id === S.mantId) - (a.id === S.mantId) || (b.rol === 'admin') - (a.rol === 'admin') || a.nombre.localeCompare(b.nombre));
   return `<div class="lin"><h2>Usuarios</h2><button type="button" class="b c" id="nuevo-usuario">Agregar usuario</button></div>
   <p>Quien vende ve los pedidos, el inventario y las clientas. Los costos, las compras y la ganancia solo los ve el administrador.</p>
-  <div class="lista">${l.map(u => `<div class="ped"><div class="lin"><h3>${esc(u.nombre)}</h3><span class="est ${u.activo ? 'pagado' : 'cancelado'}">${u.activo ? (u.rol === 'admin' ? 'Administrador' : 'Ventas') : 'Desactivado'}</span></div>
-  <p class="q">Usuario: ${esc(u.usuario)}</p>${u.id !== S.yo.uid ? `<div class="acc"><button type="button" class="b c s" data-activar="${u.id}">${u.activo ? 'Desactivar' : 'Activar'}</button>${u.activo ? `<button type="button" class="b c s" data-rol="${u.id}">${u.rol === 'admin' ? 'Pasar a ventas' : 'Hacer administrador'}</button>` : ''}</div>` : '<p class="q">Eres tú</p>'}</div>`).join('')}</div>
-  <p class="q">Si alguien olvida su clave, desactiva su usuario y créale uno nuevo.</p>`;
+  <div class="lista">${l.map(u => `<div class="ped"><div class="lin"><h3>${esc(u.nombre)}</h3><span class="est ${u.activo ? 'pagado' : 'cancelado'}">${u.id === S.mantId ? 'Mantenimiento' : u.activo ? (u.rol === 'admin' ? 'Administrador' : 'Ventas') : 'Desactivado'}</span></div>
+  <p class="q">Usuario: ${esc(u.usuario)}${u.id === S.mantId ? '. Soporte NEXORA con acceso total. El cliente no lo ve en esta lista y no lo puede cambiar' : ''}</p>${u.id !== S.yo.uid && u.id !== S.mantId ? `<div class="acc"><button type="button" class="b c s" data-activar="${u.id}">${u.activo ? 'Desactivar' : 'Activar'}</button>${u.activo ? `<button type="button" class="b c s" data-rol="${u.id}">${u.rol === 'admin' ? 'Pasar a ventas' : 'Hacer administrador'}</button>` : ''}</div>` : '<p class="q">Eres tú</p>'}</div>`).join('')}</div>
+  <p class="q">Si alguien olvida su clave, desactiva su usuario y créale uno nuevo.</p>${esMant() && !S.usuarios.some(u => u.id !== S.mantId && u.rol === 'admin' && u.activo) ? '<p class="caja">Falta crear el administrador del cliente: agrega un usuario con permiso de Administrador para la dueña de Sun Glow.</p>' : ''}`;
 }};
 
 /* ---------- acciones ---------- */
