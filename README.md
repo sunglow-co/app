@@ -19,7 +19,7 @@ App interna de Sun Glow para vender, llevar el inventario y anotar compras y cos
 ## Primera vez
 
 1. Abrir el link. Sale **Crear la cuenta de administrador**: nombre, usuario y clave.
-2. Al entrar se cargan solos los 14 productos con sus fotos.
+2. Al entrar se cargan solos los 19 productos con sus fotos y precios: 7 sets Dual de 3 piezas (bikini y salida a escoger) a $215.000, 5 Ocaso en promoción a $96.000 (antes $120.000), 6 salidas que van en el set y el Bronzing Body Oil a $60.000.
 3. En **Compras**, subir el archivo de la hoja de compras (`.json`) para cargar los costos y las compras. Ese archivo no está en este repositorio a propósito: el repositorio es público y los costos no.
 4. En **Inventario**, poner los precios de venta que faltan y contar las unidades.
 5. En **Usuarios**, crear el usuario de cada persona que vende.
