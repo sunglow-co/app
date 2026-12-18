@@ -73,9 +73,11 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
-    // Productos. Quien vende solo puede cambiar la cantidad, nunca a menos de cero.
+    // Productos. La tienda en línea los ve sin sesión (nombre, precio, foto y unidades;
+    // los costos están aparte, en recetas). Quien vende solo puede cambiar la cantidad,
+    // nunca a menos de cero.
     match /productos/{id} {
-      allow read: if activo();
+      allow read: if true;
       allow create, delete: if esAdmin();
       allow update: if esAdmin()
         || (activo()
@@ -97,6 +99,31 @@ service cloud.firestore {
       allow read: if activo();
       allow create: if activo() && request.resource.data.n == 1001;
       allow update: if activo() && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // Pedidos que llegan de la tienda en línea. Cualquiera puede dejar uno sin sesión,
+    // solo con estos datos y de este tamaño. Nadie de afuera los puede leer, cambiar ni borrar;
+    // el equipo los ve y los pasa a pedido (ahí se revisan precios y unidades) o los descarta.
+    function solicitudValida(d) {
+      return d.keys().hasOnly(['clienta', 'items', 'total', 'nota', 'at', 'estado', 'origen'])
+        && d.estado == 'nueva' && d.origen == 'web' && d.at == request.time
+        && d.clienta is map && d.clienta.keys().hasOnly(['nombre', 'cel', 'ciudad', 'direccion'])
+        && d.clienta.nombre is string && d.clienta.nombre.size() >= 2 && d.clienta.nombre.size() <= 40
+        && d.clienta.cel is string && d.clienta.cel.size() >= 7 && d.clienta.cel.size() <= 20
+        && d.clienta.ciudad is string && d.clienta.ciudad.size() >= 2 && d.clienta.ciudad.size() <= 40
+        && d.clienta.get('direccion', '') is string && d.clienta.get('direccion', '').size() <= 120
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 12
+        && d.total is int && d.total >= 0 && d.total <= 50000000
+        && d.nota is string && d.nota.size() <= 300;
+    }
+    match /solicitudes/{id} {
+      allow create: if solicitudValida(request.resource.data);
+      allow read: if activo();
+      allow update: if activo()
+        && resource.data.estado == 'nueva'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'pedido', 'por', 'en'])
+        && request.resource.data.estado in ['pasada', 'descartada'];
+      allow delete: if false;
     }
 
     // Pedidos. El número es el del contador y no se repite.

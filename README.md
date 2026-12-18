@@ -24,6 +24,13 @@ App interna de Sun Glow para vender, llevar el inventario y anotar compras y cos
 4. En **Inventario**, poner los precios de venta que faltan y contar las unidades.
 5. En **Usuarios**, crear el administrador del cliente y el usuario de cada persona que vende.
 
+## Tienda en línea
+
+- La tienda está en `tienda/` y se abre en https://sunglow-co.github.io/app/tienda/
+- Los productos, precios, promociones y unidades salen en vivo de la app: lo que se cambia en **Inventario** se ve al instante en la tienda. Lo que no tiene precio no se muestra; las salidas sin precio aparecen como incluidas en el set Dual.
+- La clienta arma su pedido (el set Dual con la salida que escoja), deja nombre, celular, ciudad y dirección, y el pedido llega a la app en **Pedidos › Llegaron de la página**. Ahí se pasa a pedido (se revisan unidades y precios y se descuenta el inventario) o se descarta.
+- La tienda no ve costos, compras ni pedidos; solo puede dejar pedidos nuevos, con datos limitados.
+
 ## Mensualidad (NEXORA POS)
 
 - La licencia de Sun Glow está en el Panel NEXORA, con el código `sunglow`. Ahí se registran los pagos, se cambia la mensualidad o se suspende.

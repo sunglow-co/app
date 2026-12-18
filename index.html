@@ -101,6 +101,12 @@ dialog::backdrop{background:rgba(43,10,15,.45)}
 #aviso.ver{opacity:1}
 @media(max-width:560px){.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}}
 
+/* pedidos de la página */
+.punto{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:4px;border-radius:11px;background:var(--rojo);color:#fff;font-size:13px;font-weight:700}
+.webaviso{text-align:left;border:2px solid var(--rosa);gap:4px;width:100%}button.webaviso{cursor:pointer}
+.ped.web{border:2px solid var(--rosa)}
+#t-web{font-size:19px}
+
 /* licencia NEXORA */
 a.b{display:grid;place-items:center;text-align:center;text-decoration:none}a.b.c{display:inline-grid}
 .b.wa{background:#17733F;color:#fff}
@@ -136,7 +142,7 @@ a.b{display:grid;place-items:center;text-align:center;text-decoration:none}a.b.c
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, query, orderBy, limit, runTransaction, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDqihkBlDbNrM1ODQ7odDzgvfYSmA-ZDzs",
@@ -216,7 +222,7 @@ const PRODUCTOS0 = [
 
 /* ---------- estado ---------- */
 const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30 },
-  lic: undefined, soporte: false, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
+  lic: undefined, soporte: false, web: [], desdeWeb: null, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
 const esAdmin = () => S.perfil?.rol === 'admin';
 const esMant = () => !!S.yo && S.yo.uid === S.mantId;   // Mantenimiento: soporte NEXORA, la primera cuenta creada
 
@@ -318,7 +324,7 @@ const necesita = items => { const m = new Map(); items.forEach(x => { m.set(x.id
 const saldo = p => p.total - (p.pagado || 0);
 const VENDIDO = ['pagado', 'enviado', 'entregado'];
 const ESTADO = { porpagar: 'Falta el pago', apartado: 'Apartado', pagado: 'Por despachar', enviado: 'Enviado', entregado: 'Entregado', cancelado: 'Cancelado' };
-const CANALES = ['WhatsApp', 'Instagram', 'En persona', 'Otro'];
+const CANALES = ['WhatsApp', 'Instagram', 'Página web', 'En persona', 'Otro'];
 const METODOS = ['Nequi', 'Bancolombia', 'Daviplata', 'Efectivo', 'Otro'];
 const foto = p => p?.foto ? `<img src="fotos/${esc(p.foto)}.jpg" alt="" loading="lazy">` : `<span class="sinfoto">${esc((p?.nombre || '?').slice(0, 1))}</span>`;
 const val = (id, d = '') => esc(S.f[id] ?? d);
@@ -413,6 +419,8 @@ function escuchar() {
   oye(collection(db, 'productos'), s => { S.productos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden || 999) - (b.orden || 999) || a.nombre.localeCompare(b.nombre)); }, 'productos');
   oye(query(collection(db, 'pedidos'), orderBy('num', 'desc'), limit(500)), s => { S.pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'pedidos');
   oye(doc(db, 'config', 'negocio'), s => { if (s.exists()) S.negocio = { comision: 30, abono: 30, ...s.data() }; }, 'negocio');
+  // pedidos de la tienda en línea; si todavía no se pueden leer, la app sigue igual sin la bandeja
+  S.subs.push(onSnapshot(query(collection(db, 'solicitudes'), where('estado', '==', 'nueva')), s => { S.web = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0)); if (S.desdeWeb && !S.web.some(w => w.id === S.desdeWeb)) S.desdeWeb = null; pintar(); }, e => { console.warn('pedidos de la página', e.code || e); S.web = []; }));
   if (esAdmin()) {
     oye(collection(db, 'recetas'), s => { S.recetas = Object.fromEntries(s.docs.map(d => [d.id, { id: d.id, ...d.data() }])); }, 'recetas');
     oye(collection(db, 'compras'), s => { S.compras = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'compras');
@@ -428,11 +436,33 @@ function pintar(sube) {
   const escrito = id && a.tagName === 'INPUT' && !['checkbox', 'date'].includes(a.type) ? a.value : null;   // lo que se está escribiendo no se pierde si llegan datos nuevos
   const abiertos = [...document.querySelectorAll('#panel details[data-k]')].map(d => [d.dataset.k, d.open]);
   $('#licbar').innerHTML = licBar();
-  $('#tabs').innerHTML = tabs().map(t => `<button type="button" data-tab="${t}" aria-pressed="${S.tab === t}"${t === 'Nuevo pedido' ? ' class="nuevo"' : ''}>${t}</button>`).join('');
+  $('#tabs').innerHTML = tabs().map(t => `<button type="button" data-tab="${t}" aria-pressed="${S.tab === t}"${t === 'Nuevo pedido' ? ' class="nuevo"' : ''}>${t}${t === 'Pedidos' && S.web.length ? ` <span class="punto" aria-label="${S.web.length} de la página">${S.web.length}</span>` : ''}</button>`).join('');
   $('#panel').innerHTML = (S.listo.productos && S.listo.pedidos) ? V[S.tab]() : '<p class="q">Cargando…</p>';
   abiertos.forEach(([k, o]) => { const d = document.querySelector(`#panel details[data-k="${k}"]`); if (d) d.open = o; });
   if (id) { const n = $('#' + id); if (n) { if (escrito !== null && n.value !== escrito) n.value = escrito; n.focus({ preventScroll: true }); if (sel) try { n.setSelectionRange(...sel); } catch {} } }
   if (sube) scrollTo(0, 0);
+}
+
+/* ---------- pedidos que llegan de la tienda en línea ---------- */
+const codWeb = w => 'W-' + w.id.slice(0, 5).toUpperCase();
+const lineasWeb = w => (Array.isArray(w.items) ? w.items : []).slice(0, 12).map(x => ({ id: String(x?.id || ''), sal: String(x?.salida || ''), q: Math.max(1, Math.min(20, Math.round(+x?.q || 1))) }));
+const celWa = c => { let d = String(c || '').replace(/\D/g, ''); if (d.length === 10 && d[0] === '3') d = '57' + d; return d; };
+function tarjetaWeb(w) {
+  const c = w.clienta || {}, ls = lineasWeb(w), t = ls.reduce((s, l) => s + (prod(l.id)?.precio || 0) * l.q, 0), cuando = w.at?.toDate ? w.at.toDate().toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Recién';
+  const wa = celWa(c.cel), msg = `Hola ${c.nombre || ''}, te escribimos de Sun Glow por tu pedido ${codWeb(w)} de la página.`;
+  return `<article class="ped web"><div class="lin"><h3>${esc(c.nombre)}${c.ciudad ? ', ' + esc(c.ciudad) : ''}</h3><span class="est porpagar">De la página</span></div>
+  <div class="pf">${ls.slice(0, 4).map(l => `<span class="foto">${foto(prod(l.id) || { nombre: '?' })}</span>`).join('')}<p>${ls.map(l => (prod(l.id) ? esc(nombreLinea(l.sal && !prod(l.sal) ? { ...l, sal: '' } : l)) : 'Un producto que ya no está') + (l.q > 1 ? `, ${l.q} unidades` : '')).join('<br>')}</p></div>
+  <div class="lin"><p class="q">${codWeb(w)}, ${esc(cuando)}</p><b class="n">${pesos(t)}</b></div>
+  <p class="q">Celular ${esc(c.cel)}${c.direccion ? '. ' + esc(c.direccion) : ''}</p>${w.nota ? `<p class="q">${esc(w.nota)}</p>` : ''}
+  <div class="acc"><button type="button" class="b c" data-web-pasar="${w.id}">Pasar a pedido</button>${wa.length >= 10 ? `<a class="b c s" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Escribirle</a>` : ''}<button type="button" class="b c s" data-web-desc="${w.id}">Descartar</button></div></article>`;
+}
+function pasarWeb(id) {
+  const w = S.web.find(x => x.id === id); if (!w) return;
+  const ls = lineasWeb(w), ok = ls.filter(l => prod(l.id) && (!l.sal || prod(l.sal))), c = w.clienta || {};
+  S.carrito = []; ok.forEach(l => { for (let i = 0; i < l.q; i++) sumarLinea(l.id, l.sal); });
+  Object.assign(S.f, { 'np-nom': String(c.nombre || '').slice(0, 50), 'np-cel': String(c.cel || '').slice(0, 20), 'np-ciu': String(c.ciudad || '').slice(0, 40), 'np-nota': [c.direccion, w.nota].filter(Boolean).join('. ').slice(0, 140) });
+  S.np.canal = 'Página web'; S.np.pago = 'nada'; S.desdeWeb = id; S.tab = 'Nuevo pedido'; pintar(true);
+  aviso(ok.length < ls.length ? 'Uno de los productos ya no está en la app. Revisa el pedido' : 'Revisa el pedido, marca el pago y guárdalo');
 }
 
 function tarjetaPedido(p) {
@@ -467,7 +497,7 @@ Hoy() {
     <div class="kpi r"><span class="q">Ganancia del mes</span><strong class="n">${pesos(g)}</strong><span class="q">Precio menos costo. Solo la ve el administrador</span></div>
     <div class="kpi"><span class="q">Comisión del ${S.negocio.comision}%</span><strong class="n">${pesos(com)}</strong><span class="q">Queda ${pesos(g - com)}</span></div></div>`;
   }
-  return `<h2>El día de la tienda</h2>
+  return `<h2>El día de la tienda</h2>${S.web.length ? `<button type="button" class="caja webaviso" data-tab="Pedidos"><b>${S.web.length === 1 ? 'Llegó 1 pedido' : `Llegaron ${S.web.length} pedidos`} de la página</b><span class="q">Tócalo para revisarlo y pasarlo a pedido</span></button>` : ''}
   <div class="kpis"><div class="kpi"><span class="q">Entró hoy</span><strong class="n">${pesos(entro)}</strong><span class="q">${nHoy} ${nHoy === 1 ? 'pedido nuevo' : 'pedidos nuevos'}</span></div>
   <div class="kpi"><span class="q">Por despachar</span><strong>${porDesp} ${porDesp === 1 ? 'pedido' : 'pedidos'}</strong><span class="q">Con el pago completo</span></div>
   <div class="kpi"><span class="q">Por cobrar</span><strong class="n">${pesos(porCobrar)}</strong><span class="q">De apartados y pedidos sin pagar</span></div></div>
@@ -480,7 +510,8 @@ Hoy() {
   const ps = S.productos.filter(p => p.activo), ls = lineas(), np = S.np;
   const total = ls.reduce((s, l) => s + prod(l.id).precio * l.q, 0), cant = ls.reduce((s, l) => s + l.q, 0);
   const abonoSug = Math.round(total * S.negocio.abono / 100 / 1000) * 1000;
-  return `<h2>Nuevo pedido</h2>
+  const w = S.desdeWeb && S.web.find(x => x.id === S.desdeWeb);
+  return `<h2>Nuevo pedido</h2>${w ? `<div class="caja webaviso" style="cursor:default"><b>Pedido de la página de ${esc(w.clienta?.nombre)} (${codWeb(w)})</b><span class="q">Revisa los productos y el pago, y guárdalo. Al guardarlo sale de la lista de la página.</span><div class="acc"><button type="button" class="b c s" id="soltar-web">No es de la página</button></div></div>` : ''}
   <div class="reja">${ps.map(p => { const q = ls.filter(l => l.id === p.id).reduce((s, l) => s + l.q, 0), ok = p.precio > 0, lib = libres(p);
     return `<div class="prod${p.stock < 1 ? ' ago' : ''}"><span class="foto">${foto(p)}</span><b>${esc(p.nombre)}</b>
     ${p.set ? '<span class="q">Set de 3 piezas: bikini y salida a escoger</span>' : ''}
@@ -503,7 +534,7 @@ Hoy() {
 Pedidos() {
   const F = { atender: ['Por atender', p => ['porpagar', 'apartado', 'pagado'].includes(p.estado)], enviado: ['Enviados', p => p.estado === 'enviado'], entregado: ['Entregados', p => p.estado === 'entregado'], cancelado: ['Cancelados', p => p.estado === 'cancelado'], todos: ['Todos', () => true] };
   const b = S.busca.trim().toLowerCase(), l = S.pedidos.filter(F[S.filtro][1]).filter(p => !b || String(p.num).includes(b) || (p.clienta?.nombre || '').toLowerCase().includes(b) || (p.clienta?.cel || '').replace(/\D/g, '').includes(b.replace(/\D/g, '') || '§'));
-  return `<h2>Pedidos</h2><div class="chips" role="group" aria-label="Filtrar">${Object.entries(F).map(([k, [t]]) => `<button type="button" class="chip" data-filtro="${k}" aria-pressed="${S.filtro === k}">${t}</button>`).join('')}</div>
+  return `<h2>Pedidos</h2>${S.web.length ? `<section class="lista" aria-labelledby="t-web"><h3 id="t-web">Llegaron de la página</h3>${S.web.map(tarjetaWeb).join('')}</section>` : ''}<div class="chips" role="group" aria-label="Filtrar">${Object.entries(F).map(([k, [t]]) => `<button type="button" class="chip" data-filtro="${k}" aria-pressed="${S.filtro === k}">${t}</button>`).join('')}</div>
   <label for="busca">Buscar<input id="busca" type="search" placeholder="Nombre, celular o número de pedido" value="${esc(S.busca)}" autocomplete="off"></label>
   <div class="lista">${l.length ? l.map(tarjetaPedido).join('') : '<p class="vacio">No hay pedidos aquí.</p>'}</div>`;
 },
@@ -583,7 +614,9 @@ async function guardarPedido() {
   v = Math.round(v); const metodo = $('#np-met')?.value || np.metodo, hoy = hoyISO();
   const btn = $('#f-pedido button[type=submit]'); btn.disabled = true; btn.textContent = 'Guardando…';
   try {
+    const webId = S.desdeWeb && S.web.some(w => w.id === S.desdeWeb) ? S.desdeWeb : null;
     const n = await runTransaction(db, async tx => {
+      if (webId) { const w = await tx.get(doc(db, 'solicitudes', webId)); if (!w.exists() || w.data().estado !== 'nueva') throw new Error('Ese pedido de la página ya lo atendió otra persona'); }
       const cRef = doc(db, 'contadores', 'pedidos'), c = await tx.get(cRef);
       const req = [...necesita(items)], ss = [];
       for (const [id] of req) ss.push(await tx.get(doc(db, 'productos', id)));
@@ -597,9 +630,10 @@ async function guardarPedido() {
       tx.set(doc(db, 'pedidos', String(n)), { num: n, fecha: hoy, at: serverTimestamp(), clienta: { nombre, cel, ciudad }, canal: np.canal, nota, items, total,
         pagos: v > 0 ? [{ v, metodo, fecha: hoy, at: Date.now(), por: S.perfil.nombre }] : [], pagado: v, estado: v >= total ? 'pagado' : v > 0 ? 'apartado' : 'porpagar',
         creadoPor: S.yo.uid, vendedor: S.perfil.nombre });
+      if (webId) tx.update(doc(db, 'solicitudes', webId), { estado: 'pasada', pedido: n, por: S.perfil.nombre, en: serverTimestamp() });
       return n;
     });
-    S.carrito = []; ['np-nom', 'np-cel', 'np-ciu', 'np-nota', 'np-abono'].forEach(k => delete S.f[k]); S.np.pago = 'todo';
+    S.carrito = []; S.desdeWeb = null; ['np-nom', 'np-cel', 'np-ciu', 'np-nota', 'np-abono'].forEach(k => delete S.f[k]); S.np.pago = 'todo';
     S.tab = 'Hoy'; pintar(true); aviso(`Pedido ${n} guardado`);
   } catch (e) { btn.disabled = false; btn.textContent = `Guardar pedido de ${pesos(total)}`; aviso(e.code ? errorTexto(e) : e.message); }
 }
@@ -796,7 +830,13 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   if (b.id === 'dlg-no') return cerrar();
   if (d.tab) { S.tab = d.tab; return pintar(true); }
   if (d.mas) { const p = prod(d.mas); if (!p || libres(p) < 1) return; if (p.set) return dlgSalida(p.id); sumarLinea(p.id, ''); return pintar(); }
-  if (d.menos) { const l = [...S.carrito].reverse().find(x => x.id === d.menos && x.q > 0); if (l) l.q--; S.carrito = S.carrito.filter(x => x.q > 0); return pintar(); }
+  if (d.menos) { const l = [...S.carrito].reverse().find(x => x.id === d.menos && x.q > 0); if (l) l.q--; S.carrito = S.carrito.filter(x => x.q > 0); if (!S.carrito.length) S.desdeWeb = null; return pintar(); }
+  if (d.webPasar) return pasarWeb(d.webPasar);
+  if (b.id === 'soltar-web') { S.desdeWeb = null; S.np.canal = 'WhatsApp'; return pintar(); }
+  if (d.webDesc) { const w = S.web.find(x => x.id === d.webDesc); if (!w) return; D.tipo = 'webdesc'; D.id = w.id;
+    $('#f-dlg').innerHTML = `<h2 id="dlg-t">¿Descartar este pedido de la página?</h2><p>${esc(w.clienta?.nombre)}, ${codWeb(w)}. Úsalo si es repetido, de prueba o si la clienta ya no lo quiere. No se descuenta nada del inventario.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="b c peligro" id="web-desc-si">Sí, descartar</button><button type="button" class="b c s" id="dlg-no">No</button></div>`;
+    return $('#dlg').showModal(); }
+  if (b.id === 'web-desc-si') { cerrar(); if (S.desdeWeb === D.id) S.desdeWeb = null; return updateDoc(doc(db, 'solicitudes', D.id), { estado: 'descartada', por: S.perfil.nombre, en: serverTimestamp() }).then(() => aviso('Pedido de la página descartado')).catch(err => aviso(errorTexto(err))); }
   if (d.npPago) { S.np.pago = d.npPago; return pintar(); }
   if (d.filtro) { S.filtro = d.filtro; return pintar(); }
   if (d.pagar) return dlgPago(d.pagar);
