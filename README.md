@@ -18,11 +18,18 @@ App interna de Sun Glow para vender, llevar el inventario y anotar compras y cos
 
 ## Primera vez
 
-1. Abrir el link. Sale **Crear la cuenta de administrador**: nombre, usuario y clave.
+1. Abrir el link. Sale **Crear la cuenta de administrador**: nombre, usuario y clave. Esa primera cuenta queda como **Mantenimiento** (soporte NEXORA): tiene acceso total y el cliente no la ve ni la cambia.
 2. Al entrar se cargan solos los 19 productos con sus fotos y precios: 7 sets Dual de 3 piezas (bikini y salida a escoger) a $215.000, 5 Ocaso en promoción a $96.000 (antes $120.000), 6 salidas que van en el set y el Bronzing Body Oil a $60.000.
 3. En **Compras**, subir el archivo de la hoja de compras (`.json`) para cargar los costos y las compras. Ese archivo no está en este repositorio a propósito: el repositorio es público y los costos no.
 4. En **Inventario**, poner los precios de venta que faltan y contar las unidades.
-5. En **Usuarios**, crear el usuario de cada persona que vende.
+5. En **Usuarios**, crear el administrador del cliente y el usuario de cada persona que vende.
+
+## Mensualidad (NEXORA POS)
+
+- La licencia de Sun Glow está en el Panel NEXORA, con el código `sunglow`. Ahí se registran los pagos, se cambia la mensualidad o se suspende.
+- La app lee solo esa licencia (`licencias/sunglow` en el Firebase de NEXORA POS) y la sigue en vivo: 5 días antes del vencimiento el administrador ve un aviso, al vencerse todos ven un aviso rojo durante los días de gracia y después la app se bloquea hasta que se registre el pago. Al registrarlo se desbloquea sola.
+- Con la app bloqueada solo entra Mantenimiento, con el botón **Entrar como soporte**. Los datos no se borran.
+- En **Usuarios › Plan NEXORA** el administrador ve su plan y los planes con descuento; al elegir uno se abre WhatsApp con NEXORA.
 
 ## Datos técnicos
 
