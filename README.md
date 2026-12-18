@@ -1,2 +1,33 @@
-# app
-App de ventas, inventario y compras de Sun Glow
+# App de Sun Glow
+
+App interna de Sun Glow para vender, llevar el inventario y anotar compras y costos. Hecha por NEXORA GROUP SOLUTION.
+
+**Link:** https://sunglow-co.github.io/app/
+
+## Qué hace
+
+| Sección | Para qué sirve | Quién la ve |
+| --- | --- | --- |
+| Hoy | Lo que entró hoy, lo que falta despachar y cobrar, pedidos por atender y lo que hay que reponer. El administrador ve además la venta, la ganancia y la comisión del mes. | Todos |
+| Nuevo pedido | Productos, datos de la clienta y pago (completo, abono o sin pagar). Descuenta el inventario al guardar. | Todos |
+| Pedidos | Registrar pagos, marcar enviado o entregado, cancelar (devuelve las prendas al inventario). Buscar por nombre, celular o número. | Todos |
+| Inventario | Unidades de cada producto. El administrador cambia precios, costos y fotos y agrega productos. | Todos |
+| Compras | Lo que cuesta hacer cada producto, las compras anotadas, la comisión y el abono sugerido. | Administrador |
+| Clientas | Lo que compró cada clienta. | Todos |
+| Usuarios | Crear usuarios para quien vende, desactivarlos o hacerlos administradores. | Administrador |
+
+## Primera vez
+
+1. Abrir el link. Sale **Crear la cuenta de administrador**: nombre, usuario y clave.
+2. Al entrar se cargan solos los 14 productos con sus fotos.
+3. En **Compras**, subir el archivo de la hoja de compras (`.json`) para cargar los costos y las compras. Ese archivo no está en este repositorio a propósito: el repositorio es público y los costos no.
+4. En **Inventario**, poner los precios de venta que faltan y contar las unidades.
+5. En **Usuarios**, crear el usuario de cada persona que vende.
+
+## Datos técnicos
+
+- Firebase: proyecto `sunglow-b3f0d` (Authentication con correo y clave, Firestore en `nam5`). La configuración web de Firebase es pública por diseño; lo que protege los datos son las reglas.
+- Los usuarios entran con un nombre de usuario; por dentro se guarda como `usuario@usuarios.sunglow.app`.
+- Las reglas de seguridad están en `firestore.rules` y se publican en Firebase › Firestore Database › Reglas.
+- GitHub Pages publica la app con `.github/workflows/publicar.yml` cada vez que se sube un cambio a `main`.
+- Si alguien olvida su clave: desactivar su usuario y crearle uno nuevo.

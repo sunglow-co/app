@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sun Glow · App</title>
+<meta name="theme-color" content="#4A0713">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=Newsreader:opsz,wght@6..72,400..500&display=swap">
+<style>
+:root{color-scheme:light;--vino:#4A0713;--vino2:#6B1423;--rosa:#FF9FCB;--rosa2:#FFD3E6;--rojo:#CF1030;--nar:#FF6A1F;--lona:#FBF5EF;--papel:#FFFCF9;--tinta:#2B0A0F;--suave:#6E4A4C;--raya:#E6D3CC;--arena:#F3E9E4;--crema:#FFE0CC}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--lona);color:var(--tinta);font:16px/1.45 'Hanken Grotesk',Arial,sans-serif}
+h1,h2,h3,p{margin:0}
+h2{font:400 32px/1.05 'Newsreader',Georgia,serif;letter-spacing:-.8px;color:var(--vino)}
+h3{font-size:17px;line-height:1.25}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--rojo);outline-offset:2px}
+[hidden]{display:none!important}
+.q{font-size:14px;color:var(--suave)}.n{font-variant-numeric:tabular-nums}
+.b{min-height:48px;padding:12px 20px;border-radius:26px;background:var(--vino);color:var(--rosa2);font-weight:600;width:100%}
+.b.s{background:var(--arena);color:var(--tinta)}.b.c{width:auto;min-height:44px;padding:9px 16px;font-size:15px}
+.b.peligro{background:var(--rojo);color:#fff}
+.b:disabled{background:var(--arena);color:#8A6A6A;cursor:not-allowed}
+label{display:grid;gap:6px;font-weight:600}
+label .q{font-weight:400}
+input,select,textarea{min-height:48px;border:2px solid var(--raya);border-radius:14px;padding:8px 14px;background:var(--papel);font-size:16px;font-weight:400;width:100%}
+textarea{min-height:80px;resize:vertical}
+input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:var(--vino)}
+.chk{display:flex;align-items:center;gap:10px;font-weight:600}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* entrada */
+#entrada{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--rosa)}
+.tarjeta{background:var(--papel);border-radius:26px;padding:28px 24px;width:min(420px,100%);display:grid;gap:16px;box-shadow:0 18px 40px rgba(43,10,15,.18)}
+.logo{font:300 22px/1 'Jost','Hanken Grotesk',Arial,sans-serif;letter-spacing:6px;color:var(--vino);font-weight:600}
+#carga{min-height:100vh;display:grid;place-items:center;color:var(--vino);font-weight:600}
+
+/* app */
+#barra{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;background:var(--vino);color:var(--rosa2);padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) 10px}
+#barra h1{font-size:18px;letter-spacing:2px;font-weight:700;color:var(--papel)}
+#barra .yo{flex:1;font-size:14px;line-height:1.2}
+#barra button{min-height:44px;padding:0 8px;font-size:14px;text-decoration:underline;color:var(--rosa2)}
+#tabs{display:flex;gap:4px;overflow-x:auto;padding:10px 12px;background:var(--lona);border-bottom:1px solid var(--raya);scrollbar-width:none;position:sticky;top:0;z-index:4}
+#tabs button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;font-weight:600}
+#tabs [aria-pressed=true]{background:var(--vino);color:var(--rosa2)}
+#tabs .nuevo{background:var(--rosa);color:var(--vino)}#tabs .nuevo[aria-pressed=true]{background:var(--vino);color:var(--rosa2)}
+#panel{padding:22px max(16px,2.4vw) 60px;display:grid;gap:22px;max-width:1120px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:var(--papel);border-radius:18px;padding:16px 18px;display:grid;gap:2px;align-content:start}.kpi strong{font-size:27px;line-height:1.15;letter-spacing:-.6px}
+.kpi.r{background:var(--rosa);color:var(--vino)}.kpi.r .q{color:var(--vino)}
+.lista{display:grid;gap:12px}
+.caja{background:var(--papel);border-radius:18px;padding:16px;display:grid;gap:12px;align-content:start}
+.lin{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.ped{background:var(--papel);border-radius:18px;padding:16px 18px;display:grid;gap:10px}
+.ped .acc{display:flex;gap:8px;flex-wrap:wrap}
+.est{font-size:14px;font-weight:600;padding:4px 12px;border-radius:14px;background:var(--arena);white-space:nowrap}
+.est.porpagar{background:var(--crema)}.est.apartado{background:var(--rosa2)}.est.pagado{background:var(--rosa)}.est.cancelado{background:#EEE;color:#6B6B6B}
+.pf{display:flex;gap:8px;align-items:center}.pf .foto{flex:none;width:44px;border-radius:9px}
+.foto{display:block;border-radius:14px;aspect-ratio:3/4;overflow:hidden;background:var(--arena)}.foto img{display:block;width:100%;height:100%;object-fit:cover}
+.sinfoto{display:grid;place-items:center;width:100%;height:100%;font:400 28px 'Newsreader',Georgia,serif;color:var(--vino)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--arena);font-weight:600;font-size:15px}.chip[aria-pressed=true]{background:var(--vino);color:var(--rosa2)}
+.reja{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.prod{background:var(--papel);border-radius:16px;padding:8px 8px 10px;display:grid;gap:6px;align-content:start}
+.prod.ago .foto img{filter:grayscale(1);opacity:.55}
+.prod b{font-size:15px;line-height:1.2}
+.paso{display:flex;align-items:center;gap:6px}.paso span,.paso input{flex:1;min-height:44px;display:grid;place-items:center;border-radius:22px;background:var(--arena);font-weight:700;text-align:center;border:0;padding:0}
+.paso .uno{background:var(--rosa)}.paso .cero{background:var(--rojo);color:#fff}
+.paso button{flex:none;width:44px;height:44px;border-radius:22px;background:var(--vino);color:var(--rosa2);font-size:22px;line-height:1}
+.paso button:disabled{background:var(--arena);color:#8A6A6A}
+.inv{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.fi{grid-template-columns:76px 1fr;align-items:center}.fi>div{display:grid;gap:6px}
+.falta{display:inline-block;background:var(--crema);color:var(--vino);font-weight:600;font-size:13px;padding:2px 10px;border-radius:10px}
+.resumen .lin{padding:6px 0;border-bottom:1px solid var(--raya)}.resumen .lin:last-child{border:0}
+#f-pedido{scroll-margin-top:80px}
+.llevar{position:sticky;bottom:12px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--vino);color:var(--rosa2);border-radius:24px;padding:8px 8px 8px 18px;box-shadow:0 10px 24px rgba(43,10,15,.25)}.llevar .b{width:auto;background:var(--rosa);color:var(--vino)}
+.forma{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end}
+.costos{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.cuesta{font:400 38px/1.05 'Newsreader',Georgia,serif;letter-spacing:-1px;color:var(--vino)}
+.deja{background:var(--rosa2);color:var(--vino);border-radius:12px;padding:9px 12px;font-weight:600;line-height:1.3}.deja.mal{background:var(--crema)}
+.rec .lin,.compra .lin{padding:9px 0;border-bottom:1px solid var(--raya)}.rec .lin:last-child,.compra .lin:last-child{border:0}
+.compra .lin{align-items:center}.compra .lin>div{display:grid;gap:2px;flex:1}.compra .lin>b{flex:none}
+.compra summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer;list-style:none}.compra summary::-webkit-details-marker{display:none}
+.compra summary>span{display:grid;gap:2px}.compra summary>b{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.compra summary>b::after{content:'+';flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:15px;background:var(--arena);font-size:20px}.compra[open] summary>b::after{content:'−'}
+.x{flex:none;min-width:44px;min-height:44px;font-size:14px;text-decoration:underline;color:var(--suave)}
+.vacio{background:var(--papel);border-radius:18px;padding:22px;display:grid;gap:8px}
+dialog{border:0;border-radius:24px;padding:0;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--papel);color:var(--tinta)}
+dialog::backdrop{background:rgba(43,10,15,.45)}
+#f-dlg{padding:22px 20px;display:grid;gap:14px}
+.partes{display:grid;gap:8px}.partes .fila{display:grid;grid-template-columns:1fr 120px 44px;gap:8px;align-items:center}
+#aviso{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--tinta);color:var(--papel);padding:12px 20px;border-radius:24px;font-weight:600;width:max-content;max-width:calc(100vw - 32px);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#aviso.ver{opacity:1}
+@media(max-width:560px){.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div id="carga">Abriendo Sun Glow…</div>
+<main id="entrada" hidden></main>
+<div id="app" hidden>
+ <header id="barra"><h1>SUN GLOW</h1><p class="yo" id="yo"></p><button type="button" id="micuenta">Mi clave</button><button type="button" id="salir">Salir</button></header>
+ <nav id="tabs" aria-label="Secciones"></nav>
+ <main id="panel"></main>
+</div>
+<dialog id="dlg" aria-labelledby="dlg-t"><form id="f-dlg" novalidate></form></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, query, orderBy, limit, runTransaction, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDqihkBlDbNrM1ODQ7odDzgvfYSmA-ZDzs",
+  authDomain: "sunglow-b3f0d.firebaseapp.com",
+  projectId: "sunglow-b3f0d",
+  storageBucket: "sunglow-b3f0d.firebasestorage.app",
+  messagingSenderId: "56953937960",
+  appId: "1:56953937960:web:d2ef0a16d9f6c2b3e8d51d"
+};
+
+/* ---------- Firebase. Con ?emu en localhost usa el emulador para pruebas ---------- */
+const EMU = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emu');
+const cfg = EMU ? { ...firebaseConfig, projectId: 'demo-sunglow' } : firebaseConfig;
+const app = initializeApp(cfg), auth = getAuth(app), db = getFirestore(app);
+const app2 = initializeApp(cfg, 'altas'), auth2 = getAuth(app2);   // para crear usuarios sin cerrar la sesión del administrador
+if (EMU) { [auth, auth2].forEach(a => connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true })); connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+const DOMINIO = 'usuarios.sunglow.app', correo = u => `${u}@${DOMINIO}`;
+
+/* ---------- utilidades ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = v => '$' + Math.round(v || 0).toString().replace(/\B(?=(\d{3})+$)/g, '.');
+const miles = n => Number.isInteger(+n) ? String(n).replace(/\B(?=(\d{3})+$)/g, '.') : String(n).replace('.', ',');
+const num = s => { const t = String(s ?? '').trim().replace(/[$\s.]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? +t : NaN; };
+const fmtISO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
+const hoyISO = () => fmtISO.format(new Date());
+const aFecha = f => { const [y, m, d] = f.split('-').map(Number); return new Date(y, m - 1, d); };
+const fechaLarga = f => aFecha(f).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+const fechaCorta = f => f === hoyISO() ? 'hoy' : aFecha(f).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
+const usuarioValido = u => /^[a-z0-9._-]{3,20}$/.test(u);
+let tmo; const aviso = t => { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(tmo); tmo = setTimeout(() => a.classList.remove('ver'), 2800); };
+const errorTexto = e => {
+  const c = e?.code || '';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Usuario o clave incorrectos';
+  if (c.includes('email-already-in-use')) return 'Ese usuario ya existe';
+  if (c.includes('weak-password')) return 'La clave debe tener mínimo 6 caracteres';
+  if (c.includes('too-many-requests')) return 'Demasiados intentos. Espera un momento y vuelve a intentar';
+  if (c.includes('network')) return 'Sin conexión. Revisa el internet';
+  if (c.includes('permission-denied')) return 'No tienes permiso para hacer eso';
+  return e?.message && !c ? e.message : 'Algo falló. Intenta de nuevo';
+};
+
+/* ---------- datos iniciales: productos y listas de costos vacías.
+   Los costos y las compras de Sun Glow NO van en este código (el repositorio es público):
+   el administrador los carga una vez con el archivo de la hoja de compras, y quedan
+   protegidos por las reglas de Firestore. ---------- */
+const SEMILLA = {
+  recetas: {
+    v1: { nombre: 'Vestido de baño, 1.ª colección', nota: '', orden: 1, partes: [] },
+    v2: { nombre: 'Vestido de baño, 2.ª colección', nota: '', orden: 2, partes: [] },
+    sal: { nombre: 'Salida de baño', nota: '', orden: 3, partes: [] },
+    oil: { nombre: 'Bronzing Body Oil', nota: '', orden: 4, partes: [] }
+  },
+  productos: [
+    ['rr', 'Dual rosa y rojo', 'dual', 'rr-c', 'v2'], ['cz', 'Dual café y azul', 'dual', 'cz-c', 'v2'], ['lv', 'Dual limón y verde', 'dual', 'lv-c', 'v2'],
+    ['nf', 'Dual naranja y fucsia', 'dual', 'nf-c', 'v2'], ['yr', 'Dual amarillo y rosa', 'dual', 'yr-c', 'v2'], ['ya', 'Dual amarillo y azul', 'dual', 'ya-c', 'v2'],
+    ['am', 'Dual azul y morado', 'dual', 'am-c', 'v2'],
+    ['s-roja', 'Salida roja', 'salida', 's-roja', 'sal'], ['s-azul', 'Salida azul', 'salida', 's-azul', 'sal'], ['s-verde', 'Salida verde', 'salida', 's-verde', 'sal'],
+    ['s-rosa', 'Salida rosa', 'salida', 's-rosa', 'sal'], ['s-fucsia', 'Salida fucsia', 'salida', 's-fucsia', 'sal'], ['s-morada', 'Salida morada', 'salida', 's-morada', 'sal'],
+    ['oil', 'Bronzing Body Oil', 'oil', 'oil', 'oil']
+  ]
+};
+
+/* ---------- estado ---------- */
+const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30 },
+  tab: 'Hoy', carrito: {}, np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
+const esAdmin = () => S.perfil?.rol === 'admin';
+const prod = id => S.productos.find(p => p.id === id);
+const cuesta = r => (r?.partes || []).reduce((s, x) => s + (+x.v || 0), 0);
+const costoDe = id => { const p = prod(id); return p ? cuesta(S.recetas[p.receta]) : 0; };
+const saldo = p => p.total - (p.pagado || 0);
+const VENDIDO = ['pagado', 'enviado', 'entregado'];
+const ESTADO = { porpagar: 'Falta el pago', apartado: 'Apartado', pagado: 'Por despachar', enviado: 'Enviado', entregado: 'Entregado', cancelado: 'Cancelado' };
+const CANALES = ['WhatsApp', 'Instagram', 'En persona', 'Otro'];
+const METODOS = ['Nequi', 'Bancolombia', 'Daviplata', 'Efectivo', 'Otro'];
+const foto = p => p?.foto ? `<img src="fotos/${esc(p.foto)}.jpg" alt="" loading="lazy">` : `<span class="sinfoto">${esc((p?.nombre || '?').slice(0, 1))}</span>`;
+const val = (id, d = '') => esc(S.f[id] ?? d);
+const opciones = (l, sel) => l.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+
+/* ---------- entrada: primer administrador o inicio de sesión ---------- */
+async function mostrarEntrada(msg) {
+  $('#carga').hidden = true; $('#app').hidden = true; const e = $('#entrada'); e.hidden = false;
+  let hay = true; try { hay = (await getDoc(doc(db, 'config', 'setup'))).exists(); } catch { hay = true; }
+  e.innerHTML = hay ? `<form class="tarjeta" id="f-entrar" novalidate><p class="logo">SUN GLOW</p><h2>Entrar</h2>
+    <label for="e-u">Usuario<input id="e-u" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label for="e-c">Clave<input id="e-c" type="password" autocomplete="current-password" required></label>
+    <button class="b" type="submit">Entrar</button>${msg ? `<p class="q" role="alert">${esc(msg)}</p>` : ''}
+    <p class="q">Si olvidaste tu clave, pídele al administrador un usuario nuevo.</p></form>`
+  : `<form class="tarjeta" id="f-setup" novalidate><p class="logo">SUN GLOW</p><h2>Crear la cuenta de administrador</h2>
+    <p class="q">Se hace una sola vez. Con esta cuenta se crean después los usuarios de quienes venden.</p>
+    <label for="s-n">Tu nombre<input id="s-n" autocomplete="name" maxlength="40" required></label>
+    <label for="s-u">Usuario<span class="q">Solo letras minúsculas, números, punto o guion</span><input id="s-u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required></label>
+    <label for="s-c">Clave<span class="q">Mínimo 6 caracteres</span><input id="s-c" type="password" autocomplete="new-password" required></label>
+    <label for="s-c2">Repite la clave<input id="s-c2" type="password" autocomplete="new-password" required></label>
+    <button class="b" type="submit">Crear y entrar</button></form>`;
+}
+async function crearAdmin() {
+  const nombre = $('#s-n').value.trim(), u = $('#s-u').value.trim().toLowerCase(), c = $('#s-c').value, c2 = $('#s-c2').value;
+  const mal = (id, t) => { $('#' + id).focus(); aviso(t); };
+  if (!nombre) return mal('s-n', 'Escribe tu nombre');
+  if (!usuarioValido(u)) return mal('s-u', 'El usuario debe tener de 3 a 20 letras minúsculas o números');
+  if (c.length < 6) return mal('s-c', 'La clave debe tener mínimo 6 caracteres');
+  if (c !== c2) return mal('s-c2', 'Las claves no coinciden');
+  S.creando = true; const btn = $('#f-setup button'); btn.disabled = true; btn.textContent = 'Creando…';
+  try {
+    let cred; try { cred = await createUserWithEmailAndPassword(auth, correo(u), c); }
+    catch (e) { if (e.code?.includes('email-already-in-use')) cred = await signInWithEmailAndPassword(auth, correo(u), c); else throw e; }
+    const b = writeBatch(db);
+    b.set(doc(db, 'usuarios', cred.user.uid), { nombre, usuario: u, rol: 'admin', activo: true, creado: serverTimestamp() });
+    b.set(doc(db, 'config', 'setup'), { admin: cred.user.uid, at: serverTimestamp() });
+    await b.commit(); S.creando = false; await entrar(cred.user);
+  } catch (e) { S.creando = false; btn.disabled = false; btn.textContent = 'Crear y entrar'; aviso(errorTexto(e)); try { await signOut(auth); } catch {} }
+}
+
+/* ---------- sesión ---------- */
+function soltar() { S.subs.forEach(f => f()); S.subs = []; S.listo = {}; }
+onAuthStateChanged(auth, async u => { if (S.creando) return; soltar(); if (!u) { S.yo = S.perfil = null; return mostrarEntrada(); } await entrar(u); });
+async function entrar(u) {
+  try {
+    const p = await getDoc(doc(db, 'usuarios', u.uid));
+    if (!p.exists() || p.data().activo !== true) { await signOut(auth); return mostrarEntrada('Tu usuario no está activo. Habla con el administrador.'); }
+    S.yo = u; S.perfil = { id: u.uid, ...p.data() };
+    if (esAdmin()) await sembrar();
+    escuchar();
+    $('#carga').hidden = true; $('#entrada').hidden = true; $('#app').hidden = false;
+    $('#yo').textContent = `${S.perfil.nombre} · ${esAdmin() ? 'Administrador' : 'Ventas'}`;
+    if (!tabs().includes(S.tab)) S.tab = 'Hoy';
+    pintar(true);
+  } catch (e) { aviso(errorTexto(e)); mostrarEntrada(); }
+}
+async function sembrar() {
+  const ref = doc(db, 'config', 'negocio');
+  if ((await getDoc(ref)).exists()) return;
+  const b = writeBatch(db);
+  b.set(ref, { comision: 30, abono: 30, creado: serverTimestamp() });
+  Object.entries(SEMILLA.recetas).forEach(([id, r]) => b.set(doc(db, 'recetas', id), r));
+  SEMILLA.productos.forEach(([id, nombre, tipo, f, receta], i) => b.set(doc(db, 'productos', id), { nombre, tipo, foto: f, receta, precio: id === 'oil' ? 40000 : 0, stock: 0, orden: i + 1, activo: true }));
+  await b.commit();
+}
+function escuchar() {
+  const oye = (ref, fn, clave) => S.subs.push(onSnapshot(ref, s => { fn(s); S.listo[clave] = true; pintar(); }, e => { console.error(clave, e); aviso('No se pudieron leer los datos: ' + errorTexto(e)); }));
+  oye(collection(db, 'productos'), s => { S.productos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden || 999) - (b.orden || 999) || a.nombre.localeCompare(b.nombre)); }, 'productos');
+  oye(query(collection(db, 'pedidos'), orderBy('num', 'desc'), limit(500)), s => { S.pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'pedidos');
+  oye(doc(db, 'config', 'negocio'), s => { if (s.exists()) S.negocio = { comision: 30, abono: 30, ...s.data() }; }, 'negocio');
+  if (esAdmin()) {
+    oye(collection(db, 'recetas'), s => { S.recetas = Object.fromEntries(s.docs.map(d => [d.id, { id: d.id, ...d.data() }])); }, 'recetas');
+    oye(collection(db, 'compras'), s => { S.compras = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'compras');
+    oye(collection(db, 'usuarios'), s => { S.usuarios = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'usuarios');
+  }
+}
+
+/* ---------- pintar ---------- */
+const tabs = () => esAdmin() ? ['Hoy', 'Nuevo pedido', 'Pedidos', 'Inventario', 'Compras', 'Clientas', 'Usuarios'] : ['Hoy', 'Nuevo pedido', 'Pedidos', 'Inventario', 'Clientas'];
+function pintar(sube) {
+  if ($('#app').hidden) return;
+  const a = document.activeElement, id = a?.id && $('#panel').contains(a) ? a.id : null, sel = id && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
+  const escrito = id && a.tagName === 'INPUT' && !['checkbox', 'date'].includes(a.type) ? a.value : null;   // lo que se está escribiendo no se pierde si llegan datos nuevos
+  const abiertos = [...document.querySelectorAll('#panel details[data-k]')].map(d => [d.dataset.k, d.open]);
+  $('#tabs').innerHTML = tabs().map(t => `<button type="button" data-tab="${t}" aria-pressed="${S.tab === t}"${t === 'Nuevo pedido' ? ' class="nuevo"' : ''}>${t}</button>`).join('');
+  $('#panel').innerHTML = (S.listo.productos && S.listo.pedidos) ? V[S.tab]() : '<p class="q">Cargando…</p>';
+  abiertos.forEach(([k, o]) => { const d = document.querySelector(`#panel details[data-k="${k}"]`); if (d) d.open = o; });
+  if (id) { const n = $('#' + id); if (n) { if (escrito !== null && n.value !== escrito) n.value = escrito; n.focus({ preventScroll: true }); if (sel) try { n.setSelectionRange(...sel); } catch {} } }
+  if (sube) scrollTo(0, 0);
+}
+
+function tarjetaPedido(p) {
+  const acc = [];
+  if (['porpagar', 'apartado'].includes(p.estado)) acc.push(`<button type="button" class="b c" data-pagar="${p.id}">Registrar pago</button>`);
+  if (p.estado === 'pagado') acc.push(`<button type="button" class="b c" data-enviar="${p.id}">Marcar enviado</button>`);
+  if (p.estado === 'enviado') acc.push(`<button type="button" class="b c" data-entregar="${p.id}">Marcar entregado</button>`);
+  if (['porpagar', 'apartado', 'pagado'].includes(p.estado)) acc.push(`<button type="button" class="b c s" data-cancelar="${p.id}">Cancelar pedido</button>`);
+  const c = p.clienta || {};
+  return `<article class="ped"><div class="lin"><h3>${esc(c.nombre)}${c.ciudad ? ', ' + esc(c.ciudad) : ''}</h3><span class="est ${p.estado}">${ESTADO[p.estado]}</span></div>
+  <div class="pf">${p.items.map(l => `<span class="foto">${foto(prod(l.id) || { nombre: l.nombre })}</span>`).slice(0, 4).join('')}<p>${p.items.map(l => esc(l.nombre) + (l.q > 1 ? `, ${l.q} unidades` : '')).join('<br>')}</p></div>
+  <div class="lin"><p class="q">Pedido ${p.num}, ${fechaCorta(p.fecha)}, por ${esc(p.canal)}${p.vendedor ? '. Lo tomó ' + esc(p.vendedor) : ''}</p><b class="n">${pesos(p.total)}</b></div>
+  ${c.cel ? `<p class="q">Celular ${esc(c.cel)}</p>` : ''}${p.nota ? `<p class="q">${esc(p.nota)}</p>` : ''}
+  ${p.estado === 'apartado' ? `<p><b>Abonó ${pesos(p.pagado)}. Falta ${pesos(saldo(p))}</b></p>` : ''}${p.estado === 'porpagar' ? `<p><b>Falta pagar ${pesos(p.total)}</b></p>` : ''}
+  ${p.estado === 'cancelado' && p.pagado > 0 ? `<p class="q">Había pagado ${pesos(p.pagado)}</p>` : ''}
+  ${acc.length ? `<div class="acc">${acc.join('')}</div>` : ''}</article>`;
+}
+const ganancia = l => l.reduce((s, p) => s + p.items.reduce((t, x) => t + (x.precio - costoDe(x.id)) * x.q, 0), 0);
+
+const V = {
+Hoy() {
+  const hoy = hoyISO(), mes = hoy.slice(0, 7), vivos = S.pedidos.filter(p => p.estado !== 'cancelado');
+  const entro = vivos.reduce((s, p) => s + (p.pagos || []).filter(x => x.fecha === hoy).reduce((t, x) => t + x.v, 0), 0);
+  const nHoy = vivos.filter(p => p.fecha === hoy).length, porDesp = S.pedidos.filter(p => p.estado === 'pagado').length;
+  const porCobrar = S.pedidos.filter(p => ['porpagar', 'apartado'].includes(p.estado)).reduce((s, p) => s + saldo(p), 0);
+  const at = S.pedidos.filter(p => ['porpagar', 'apartado', 'pagado'].includes(p.estado)).sort((a, b) => a.num - b.num);
+  const reponer = S.productos.filter(p => p.activo && p.stock <= 1), sinPrecio = S.productos.filter(p => p.activo && !(p.precio > 0));
+  let adm = '';
+  if (esAdmin()) {
+    const vm = S.pedidos.filter(p => VENDIDO.includes(p.estado) && p.fecha?.startsWith(mes)), g = ganancia(vm), com = Math.round(g * S.negocio.comision / 100);
+    adm = `<div class="kpis"><div class="kpi"><span class="q">Vendido este mes</span><strong class="n">${pesos(vm.reduce((s, p) => s + p.total, 0))}</strong><span class="q">${vm.length} ${vm.length === 1 ? 'pedido pagado' : 'pedidos pagados'}</span></div>
+    <div class="kpi r"><span class="q">Ganancia del mes</span><strong class="n">${pesos(g)}</strong><span class="q">Precio menos costo. Solo la ve el administrador</span></div>
+    <div class="kpi"><span class="q">Comisión del ${S.negocio.comision}%</span><strong class="n">${pesos(com)}</strong><span class="q">Queda ${pesos(g - com)}</span></div></div>`;
+  }
+  return `<h2>El día de la tienda</h2>
+  <div class="kpis"><div class="kpi"><span class="q">Entró hoy</span><strong class="n">${pesos(entro)}</strong><span class="q">${nHoy} ${nHoy === 1 ? 'pedido nuevo' : 'pedidos nuevos'}</span></div>
+  <div class="kpi"><span class="q">Por despachar</span><strong>${porDesp} ${porDesp === 1 ? 'pedido' : 'pedidos'}</strong><span class="q">Con el pago completo</span></div>
+  <div class="kpi"><span class="q">Por cobrar</span><strong class="n">${pesos(porCobrar)}</strong><span class="q">De apartados y pedidos sin pagar</span></div></div>
+  ${adm}
+  ${sinPrecio.length && esAdmin() ? `<p class="caja">Faltan precios de venta: ${sinPrecio.map(p => esc(p.nombre)).join(', ')}. Ponlos en Inventario para poder venderlos.</p>` : ''}
+  <div class="lista"><div class="lin"><h3>Por atender</h3><button type="button" class="b c" data-tab="Nuevo pedido">Nuevo pedido</button></div>${at.length ? at.map(tarjetaPedido).join('') : '<p class="vacio">No hay pedidos pendientes.</p>'}</div>
+  <div class="lista"><h3>Por reponer</h3><div class="caja">${reponer.length ? reponer.map(p => `<div class="lin"><span>${esc(p.nombre)}</span><b>${p.stock === 1 ? 'Queda 1' : 'Agotado'}</b></div>`).join('') : '<p>Todo tiene más de una unidad.</p>'}</div></div>`;
+},
+'Nuevo pedido'() {
+  const ps = S.productos.filter(p => p.activo), items = Object.entries(S.carrito).filter(([id, q]) => q > 0 && prod(id)).map(([id, q]) => ({ p: prod(id), q }));
+  const total = items.reduce((s, x) => s + x.p.precio * x.q, 0), np = S.np;
+  const abonoSug = Math.round(total * S.negocio.abono / 100 / 1000) * 1000;
+  return `<h2>Nuevo pedido</h2>
+  <div class="reja">${ps.map(p => { const q = S.carrito[p.id] || 0, ok = p.precio > 0;
+    return `<div class="prod${p.stock < 1 ? ' ago' : ''}"><span class="foto">${foto(p)}</span><b>${esc(p.nombre)}</b>
+    <span class="q">${ok ? pesos(p.precio) : '<span class="falta">Falta precio</span>'} · ${p.stock < 1 ? 'Agotado' : p.stock === 1 ? 'Queda 1' : `Quedan ${p.stock}`}</span>
+    <div class="paso"><button type="button" data-menos="${p.id}" aria-label="Quitar uno de ${esc(p.nombre)}" ${q < 1 ? 'disabled' : ''}>−</button><span class="${q ? 'uno' : ''}" aria-live="polite">${q}</span><button type="button" data-mas="${p.id}" aria-label="Sumar uno de ${esc(p.nombre)}" ${!ok || q >= p.stock ? 'disabled' : ''}>+</button></div></div>`; }).join('')}</div>
+  ${items.length ? `<div class="llevar"><b class="n">${items.reduce((s, x) => s + x.q, 0)} ${items.reduce((s, x) => s + x.q, 0) === 1 ? 'producto' : 'productos'} · ${pesos(total)}</b><button type="button" class="b c" id="ir-form">Datos de la clienta</button></div>` : ''}
+  ${items.length ? `<form class="caja" id="f-pedido" novalidate>
+    <div class="resumen">${items.map(x => `<div class="lin"><span>${esc(x.p.nombre)}${x.q > 1 ? ` × ${x.q}` : ''}</span><span class="n">${pesos(x.p.precio * x.q)}</span></div>`).join('')}<div class="lin"><b>Total</b><b class="n">${pesos(total)}</b></div></div>
+    <div class="forma"><label for="np-nom">Nombre de la clienta<input id="np-nom" maxlength="50" autocomplete="off" value="${val('np-nom')}"></label>
+    <label for="np-cel">Celular<input id="np-cel" inputmode="tel" maxlength="20" autocomplete="off" value="${val('np-cel')}"></label>
+    <label for="np-ciu">Ciudad<input id="np-ciu" maxlength="40" autocomplete="off" value="${val('np-ciu')}"></label>
+    <label for="np-can">Llegó por<select id="np-can">${opciones(CANALES, np.canal)}</select></label></div>
+    <label for="np-nota">Dirección o nota<input id="np-nota" maxlength="140" autocomplete="off" value="${val('np-nota')}"></label>
+    <div class="chips" role="group" aria-label="Pago">${[['todo', 'Pagó todo'], ['abono', 'Abonó una parte'], ['nada', 'Aún no paga']].map(([k, t]) => `<button type="button" class="chip" data-np-pago="${k}" aria-pressed="${np.pago === k}">${t}</button>`).join('')}</div>
+    ${np.pago !== 'nada' ? `<div class="forma">${np.pago === 'abono' ? `<label for="np-abono">Valor del abono<span class="q">Sugerido ${S.negocio.abono}%: ${pesos(abonoSug)}</span><input id="np-abono" inputmode="numeric" autocomplete="off" value="${val('np-abono', miles(abonoSug))}"></label>` : ''}
+    <label for="np-met">Cómo pagó<select id="np-met">${opciones(METODOS, np.metodo)}</select></label></div>` : ''}
+    <button class="b" type="submit">Guardar pedido de ${pesos(total)}</button></form>`
+  : '<p class="vacio">Toca + en los productos para armar el pedido.</p>'}`;
+},
+Pedidos() {
+  const F = { atender: ['Por atender', p => ['porpagar', 'apartado', 'pagado'].includes(p.estado)], enviado: ['Enviados', p => p.estado === 'enviado'], entregado: ['Entregados', p => p.estado === 'entregado'], cancelado: ['Cancelados', p => p.estado === 'cancelado'], todos: ['Todos', () => true] };
+  const b = S.busca.trim().toLowerCase(), l = S.pedidos.filter(F[S.filtro][1]).filter(p => !b || String(p.num).includes(b) || (p.clienta?.nombre || '').toLowerCase().includes(b) || (p.clienta?.cel || '').replace(/\D/g, '').includes(b.replace(/\D/g, '') || '§'));
+  return `<h2>Pedidos</h2><div class="chips" role="group" aria-label="Filtrar">${Object.entries(F).map(([k, [t]]) => `<button type="button" class="chip" data-filtro="${k}" aria-pressed="${S.filtro === k}">${t}</button>`).join('')}</div>
+  <label for="busca">Buscar<input id="busca" type="search" placeholder="Nombre, celular o número de pedido" value="${esc(S.busca)}" autocomplete="off"></label>
+  <div class="lista">${l.length ? l.map(tarjetaPedido).join('') : '<p class="vacio">No hay pedidos aquí.</p>'}</div>`;
+},
+Inventario() {
+  return `<div class="lin"><h2>Inventario</h2>${esAdmin() ? '<button type="button" class="b c" id="nuevo-prod">Agregar producto</button>' : ''}</div>
+  <p>Suma o resta unidades, o escribe la cantidad que contaste. Lo que vende cada pedido se descuenta solo.</p>
+  <div class="inv">${S.productos.map(p => `<div class="caja fi${p.activo ? '' : ' ago'}"><span class="foto">${foto(p)}</span><div><h3>${esc(p.nombre)}</h3>
+  <p class="q n">${p.precio > 0 ? pesos(p.precio) : '<span class="falta">Falta precio</span>'}${p.activo ? '' : ' · Oculto en pedidos'}</p>
+  <div class="paso"><button type="button" data-st="${p.id}|-1" aria-label="Quitar una unidad de ${esc(p.nombre)}" ${p.stock < 1 ? 'disabled' : ''}>−</button><input id="st-${p.id}" data-stin="${p.id}" class="${p.stock < 1 ? 'cero' : p.stock === 1 ? 'uno' : ''}" inputmode="numeric" aria-label="Unidades de ${esc(p.nombre)}" value="${p.stock}"><button type="button" data-st="${p.id}|1" aria-label="Sumar una unidad de ${esc(p.nombre)}">+</button></div>
+  ${esAdmin() ? `<button type="button" class="b c s" data-editp="${p.id}">Editar</button>` : ''}</div></div>`).join('')}</div>`;
+},
+Compras() {
+  const rs = Object.values(S.recetas).sort((a, b) => (a.orden || 9) - (b.orden || 9)), tc = S.compras.reduce((s, c) => s + c.cantidad * c.costo, 0);
+  const porFecha = {}; S.compras.forEach(c => (porFecha[c.fecha] ||= []).push(c));
+  const fechas = Object.keys(porFecha).sort().reverse();
+  const provs = l => { const v = [...new Set(l.map(x => x.proveedor).filter(Boolean))]; return !v.length ? 'Sin proveedor anotado' : v.length === 1 ? v[0] : v.slice(0, -1).join(', ') + ' y ' + v[v.length - 1]; };
+  return `<h2>Compras y costos</h2><p>Cada compra se anota una vez. El costo de cada producto sale de su lista de costos.</p>
+  <div class="kpis"><div class="kpi"><span class="q">Total comprado</span><strong class="n">${pesos(tc)}</strong><span class="q">${fechas.length} ${fechas.length === 1 ? 'fecha' : 'fechas'} de compra</span></div>
+  <form class="kpi" id="f-comision" novalidate><label for="comision">Comisión sobre la ganancia<span class="q">Se calcula sola en Hoy</span><input id="comision" inputmode="numeric" value="${S.negocio.comision}" aria-describedby="pc"></label><span class="q" id="pc">Porcentaje, de 0 a 100</span></form>
+  <form class="kpi" id="f-abono" novalidate><label for="abono">Abono sugerido<span class="q">Para apartar un pedido</span><input id="abono" inputmode="numeric" value="${S.negocio.abono}"></label><span class="q">Porcentaje del total</span></form></div>
+  ${!S.compras.length ? `<div class="caja"><h3>Cargar la hoja de compras</h3><p>Sube el archivo de la hoja de compras de Sun Glow (termina en .json) para cargar los costos de cada producto y las compras anotadas. Se hace una sola vez.</p><label for="importar">Archivo<input id="importar" type="file" accept=".json,application/json"></label></div>` : ''}
+  <div class="lista"><h3>Lo que cuesta cada producto</h3><div class="costos">${rs.map(r => { const c = cuesta(r), us = S.productos.filter(p => p.receta === r.id);
+    const pv = [...new Set(us.map(p => p.precio).filter(v => v > 0))];
+    return `<div class="caja"><div><h3>${esc(r.nombre)}</h3><p class="q">${esc(r.nota || '')}</p></div><div style="display:grid;gap:2px"><span class="q">Cuesta hacer uno</span><strong class="cuesta n">${c ? pesos(c) : 'Falta'}</strong></div>
+    ${c && pv.length === 1 ? `<p class="deja${pv[0] > c ? '' : ' mal'}">${pv[0] > c ? `Se vende a ${pesos(pv[0])} y deja ${pesos(pv[0] - c)}` : `A ${pesos(pv[0])} no deja ganancia`}</p>` : !pv.length && us.length ? '<p class="deja mal">Falta el precio de venta</p>' : ''}
+    <div class="rec">${(r.partes || []).map(x => `<div class="lin"><span>${esc(x.n)}</span><span class="n">${pesos(x.v)}</span></div>`).join('') || '<p class="q">Sin costos anotados.</p>'}</div>
+    <p class="q">${us.length ? `Lo usan ${us.length} ${us.length === 1 ? 'producto' : 'productos'}` : 'Ningún producto lo usa'}</p><button type="button" class="b c s" data-editr="${r.id}">Editar costos</button></div>`; }).join('')}
+    <div class="caja" style="align-content:center"><button type="button" class="b c s" id="nueva-receta">Agregar lista de costos</button></div></div></div>
+  <div class="lista"><h3>Anotar una compra</h3><form class="caja forma" id="f-compra" novalidate>
+    <label for="c-fecha">Fecha<input id="c-fecha" type="date" value="${val('c-fecha', hoyISO())}" max="${hoyISO()}"></label>
+    <label for="c-prov">Proveedor<input id="c-prov" maxlength="40" autocomplete="off" placeholder="Ej. Proveedor de herrajes" value="${val('c-prov')}"></label>
+    <label for="c-que">Qué compraron<input id="c-que" maxlength="60" autocomplete="off" placeholder="Ej. Herrajes de corazón" value="${val('c-que')}"></label>
+    <label for="c-cant">Cantidad<input id="c-cant" inputmode="decimal" autocomplete="off" placeholder="Ej. 250" value="${val('c-cant')}"></label>
+    <label for="c-cos">Costo por unidad<input id="c-cos" inputmode="numeric" autocomplete="off" placeholder="Ej. 1.000" value="${val('c-cos')}"></label>
+    <button type="submit" class="b">Guardar compra</button></form></div>
+  <div class="lista"><h3>Compras anotadas</h3>${fechas.map((f, i) => { const l = porFecha[f].sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0));
+    return `<details class="caja compra" data-k="${f}"${i === 0 ? ' open' : ''}><summary><span><b>${fechaLarga(f)}</b><span class="q">${esc(provs(l))}. ${l.length} ${l.length === 1 ? 'línea' : 'líneas'}</span></span><b class="n">${pesos(l.reduce((s, c) => s + c.cantidad * c.costo, 0))}</b></summary>
+    <div>${l.map(x => `<div class="lin"><div><b>${esc(x.que)}</b><span class="q">${x.proveedor ? esc(x.proveedor) + '. ' : ''}${miles(x.cantidad)} × ${pesos(x.costo)}</span></div><b class="n">${pesos(x.cantidad * x.costo)}</b><button type="button" class="x" data-borrarc="${x.id}" aria-label="Borrar ${esc(x.que)}">Borrar</button></div>`).join('')}</div></details>`; }).join('') || '<p class="vacio">Todavía no hay compras.</p>'}</div>`;
+},
+Clientas() {
+  const m = new Map();
+  [...S.pedidos].reverse().forEach(o => { if (o.estado === 'cancelado') return; const c = o.clienta || {}, cel = (c.cel || '').replace(/\D/g, ''), k = cel || (c.nombre || '').trim().toLowerCase();
+    const x = m.get(k) || { n: c.nombre, cel: c.cel, v: 0, q: 0 }; x.n = c.nombre; x.ciu = c.ciudad || x.ciu; x.q++; x.u = o.items.map(l => l.nombre).join(', '); x.f = o.fecha; if (VENDIDO.includes(o.estado)) x.v += o.total; m.set(k, x); });
+  const l = [...m.values()].reverse();
+  return `<h2>Clientas</h2><p>Lo que compró cada una, para avisarle cuando llegue algo que combine.</p>
+  <div class="lista">${l.length ? l.map(c => `<div class="ped"><div class="lin"><h3>${esc(c.n)}</h3><b class="n">${pesos(c.v)}</b></div><p>${esc(c.u)}</p><p class="q">${[c.cel, c.ciu].filter(Boolean).map(esc).join(' · ')}${c.cel || c.ciu ? '. ' : ''}${c.q} ${c.q === 1 ? 'pedido' : 'pedidos'}, el último ${fechaCorta(c.f)}</p></div>`).join('') : '<p class="vacio">Las clientas aparecen aquí con su primer pedido.</p>'}</div>`;
+},
+Usuarios() {
+  const l = [...S.usuarios].sort((a, b) => (b.rol === 'admin') - (a.rol === 'admin') || a.nombre.localeCompare(b.nombre));
+  return `<div class="lin"><h2>Usuarios</h2><button type="button" class="b c" id="nuevo-usuario">Agregar usuario</button></div>
+  <p>Quien vende ve los pedidos, el inventario y las clientas. Los costos, las compras y la ganancia solo los ve el administrador.</p>
+  <div class="lista">${l.map(u => `<div class="ped"><div class="lin"><h3>${esc(u.nombre)}</h3><span class="est ${u.activo ? 'pagado' : 'cancelado'}">${u.activo ? (u.rol === 'admin' ? 'Administrador' : 'Ventas') : 'Desactivado'}</span></div>
+  <p class="q">Usuario: ${esc(u.usuario)}</p>${u.id !== S.yo.uid ? `<div class="acc"><button type="button" class="b c s" data-activar="${u.id}">${u.activo ? 'Desactivar' : 'Activar'}</button>${u.activo ? `<button type="button" class="b c s" data-rol="${u.id}">${u.rol === 'admin' ? 'Pasar a ventas' : 'Hacer administrador'}</button>` : ''}</div>` : '<p class="q">Eres tú</p>'}</div>`).join('')}</div>
+  <p class="q">Si alguien olvida su clave, desactiva su usuario y créale uno nuevo.</p>`;
+}};
+
+/* ---------- acciones ---------- */
+async function guardarPedido() {
+  const items = Object.entries(S.carrito).filter(([id, q]) => q > 0 && prod(id)).map(([id, q]) => ({ id, q, nombre: prod(id).nombre, precio: prod(id).precio }));
+  const nombre = ($('#np-nom')?.value || '').trim(), cel = ($('#np-cel')?.value || '').trim(), ciudad = ($('#np-ciu')?.value || '').trim(), nota = ($('#np-nota')?.value || '').trim();
+  if (!items.length) return aviso('Agrega al menos un producto');
+  if (items.some(x => !(x.precio > 0))) return aviso('Hay un producto sin precio');
+  if (!nombre) { $('#np-nom').focus(); return aviso('Escribe el nombre de la clienta'); }
+  if (cel && cel.replace(/\D/g, '').length < 7) { $('#np-cel').focus(); return aviso('Revisa el celular'); }
+  const total = items.reduce((s, x) => s + x.precio * x.q, 0), np = S.np;
+  let v = np.pago === 'todo' ? total : np.pago === 'nada' ? 0 : num($('#np-abono')?.value);
+  if (np.pago === 'abono' && !(v > 0 && v < total)) { $('#np-abono').focus(); return aviso(`El abono debe ser mayor que cero y menor que ${pesos(total)}`); }
+  v = Math.round(v); const metodo = $('#np-met')?.value || np.metodo, hoy = hoyISO();
+  const btn = $('#f-pedido button[type=submit]'); btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const n = await runTransaction(db, async tx => {
+      const cRef = doc(db, 'contadores', 'pedidos'), c = await tx.get(cRef);
+      const refs = items.map(x => doc(db, 'productos', x.id)), ss = [];
+      for (const r of refs) ss.push(await tx.get(r));
+      ss.forEach((s, i) => { if (!s.exists()) throw new Error(`${items[i].nombre} ya no existe`); const st = s.data().stock; if (st < items[i].q) throw new Error(st < 1 ? `${items[i].nombre} se agotó` : `Solo queda${st === 1 ? '' : 'n'} ${st} de ${items[i].nombre}`); if (s.data().precio !== items[i].precio) throw new Error(`Cambió el precio de ${items[i].nombre}. Revisa el pedido`); });
+      const n = c.exists() ? c.data().n + 1 : 1001;
+      tx.set(cRef, { n });
+      ss.forEach((s, i) => tx.update(refs[i], { stock: s.data().stock - items[i].q }));
+      tx.set(doc(db, 'pedidos', String(n)), { num: n, fecha: hoy, at: serverTimestamp(), clienta: { nombre, cel, ciudad }, canal: np.canal, nota, items, total,
+        pagos: v > 0 ? [{ v, metodo, fecha: hoy, at: Date.now(), por: S.perfil.nombre }] : [], pagado: v, estado: v >= total ? 'pagado' : v > 0 ? 'apartado' : 'porpagar',
+        creadoPor: S.yo.uid, vendedor: S.perfil.nombre });
+      return n;
+    });
+    S.carrito = {}; ['np-nom', 'np-cel', 'np-ciu', 'np-nota', 'np-abono'].forEach(k => delete S.f[k]); S.np.pago = 'todo';
+    S.tab = 'Hoy'; pintar(true); aviso(`Pedido ${n} guardado`);
+  } catch (e) { btn.disabled = false; btn.textContent = `Guardar pedido de ${pesos(total)}`; aviso(e.code ? errorTexto(e) : e.message); }
+}
+async function cambiarEstado(id, de, a, txt) {
+  try { await runTransaction(db, async tx => { const r = doc(db, 'pedidos', id), s = await tx.get(r); if (!s.exists() || !de.includes(s.data().estado)) throw new Error('El pedido cambió. Revisa de nuevo'); tx.update(r, { estado: a, [a + 'En']: Date.now(), [a + 'Por']: S.perfil.nombre }); }); aviso(txt); }
+  catch (e) { aviso(e.code ? errorTexto(e) : e.message); }
+}
+async function cancelar(id) {
+  try {
+    await runTransaction(db, async tx => {
+      const r = doc(db, 'pedidos', id), s = await tx.get(r); const p = s.data();
+      if (!['porpagar', 'apartado', 'pagado'].includes(p.estado)) throw new Error('Ese pedido ya no se puede cancelar');
+      const refs = p.items.map(x => doc(db, 'productos', x.id)), ss = []; for (const x of refs) ss.push(await tx.get(x));
+      ss.forEach((q, i) => { if (q.exists()) tx.update(refs[i], { stock: q.data().stock + p.items[i].q }); });
+      tx.update(r, { estado: 'cancelado', canceladoEn: Date.now(), canceladoPor: S.perfil.nombre });
+    });
+    aviso('Pedido cancelado. Las prendas volvieron al inventario');
+  } catch (e) { aviso(e.code ? errorTexto(e) : e.message); }
+}
+async function ajustarStock(id, nuevo) {
+  if (!(Number.isInteger(nuevo) && nuevo >= 0 && nuevo <= 100000)) { document.activeElement?.blur(); aviso('Escribe una cantidad válida'); return pintar(); }
+  try { await updateDoc(doc(db, 'productos', id), { stock: nuevo }); } catch (e) { document.activeElement?.blur(); aviso(errorTexto(e)); pintar(); }
+}
+
+/* ---------- ventanas ---------- */
+const D = { tipo: null, id: null };
+function abrir(tipo, id, html) { D.tipo = tipo; D.id = id; $('#f-dlg').innerHTML = html + `<div class="acc" style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="b c" id="dlg-ok">Guardar</button><button type="button" class="b c s" id="dlg-no">Cerrar</button></div>`; $('#dlg').showModal(); $('#f-dlg input, #f-dlg select')?.focus(); }
+const cerrar = () => $('#dlg').close();
+function dlgPago(id) {
+  const p = S.pedidos.find(x => x.id === id); if (!p) return;
+  abrir('pago', id, `<h2 id="dlg-t">Registrar pago</h2><p>Pedido ${p.num} de ${esc(p.clienta.nombre)}. Falta ${pesos(saldo(p))}.</p>
+  <label for="d-v">Valor<input id="d-v" inputmode="numeric" autocomplete="off" value="${miles(saldo(p))}"></label><label for="d-m">Cómo pagó<select id="d-m">${opciones(METODOS, S.np.metodo)}</select></label>`);
+  $('#dlg-ok').textContent = 'Registrar pago';
+}
+function dlgCancelar(id) {
+  const p = S.pedidos.find(x => x.id === id); if (!p) return;
+  abrir('cancelar', id, `<h2 id="dlg-t">¿Cancelar el pedido ${p.num}?</h2><p>Los productos vuelven al inventario.${p.pagado > 0 ? ` La clienta ya pagó ${pesos(p.pagado)}: acuerda con ella la devolución.` : ''}</p>`);
+  $('#dlg-ok').textContent = 'Sí, cancelar pedido'; $('#dlg-ok').className = 'b c peligro'; $('#dlg-no').textContent = 'No';
+}
+function dlgProducto(id) {
+  const p = id ? prod(id) : { nombre: '', tipo: 'dual', precio: 0, stock: 0, receta: '', foto: '', activo: true };
+  const fotos = [...new Set(S.productos.map(x => x.foto).filter(Boolean))], rs = Object.values(S.recetas).sort((a, b) => (a.orden || 9) - (b.orden || 9));
+  abrir('producto', id, `<h2 id="dlg-t">${id ? 'Editar producto' : 'Agregar producto'}</h2>
+  <label for="d-n">Nombre<input id="d-n" maxlength="50" value="${esc(p.nombre)}"></label>
+  <label for="d-p">Precio de venta<input id="d-p" inputmode="numeric" value="${p.precio ? miles(p.precio) : ''}" placeholder="Ej. 189.000"></label>
+  <label for="d-r">Costo<span class="q">La lista de costos que usa</span><select id="d-r"><option value="">Sin costo</option>${rs.map(r => `<option value="${r.id}" ${r.id === p.receta ? 'selected' : ''}>${esc(r.nombre)}, ${pesos(cuesta(r))}</option>`).join('')}</select></label>
+  ${id ? '' : `<label for="d-s">Unidades<input id="d-s" inputmode="numeric" value="0"></label>`}
+  <label for="d-f">Foto<select id="d-f"><option value="">Sin foto</option>${fotos.map(f => `<option ${f === p.foto ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+  <label class="chk" for="d-a"><input type="checkbox" id="d-a" ${p.activo ? 'checked' : ''}>Se puede vender</label>`);
+}
+function dlgReceta(id) {
+  const r = id ? S.recetas[id] : { nombre: '', nota: '', partes: [] }; D.partes = (r.partes || []).map(x => ({ ...x }));
+  abrir('receta', id, `<h2 id="dlg-t">${id ? 'Editar costos' : 'Agregar lista de costos'}</h2>
+  <label for="d-n">Nombre<input id="d-n" maxlength="60" value="${esc(r.nombre)}"></label><label for="d-no">Nota<input id="d-no" maxlength="80" value="${esc(r.nota || '')}"></label>
+  <div class="partes" id="d-partes"></div><button type="button" class="b c s" id="d-mas">Agregar línea</button><p class="q" id="d-tot"></p>`);
+  pintarPartes();
+}
+function pintarPartes() {
+  $('#d-partes').innerHTML = D.partes.map((x, i) => `<div class="fila"><input aria-label="Qué es" data-pn="${i}" maxlength="40" value="${esc(x.n)}" placeholder="Ej. Confección"><input aria-label="Valor" data-pv="${i}" inputmode="numeric" value="${x.v ? miles(x.v) : ''}" placeholder="Valor"><button type="button" class="x" data-pq="${i}" aria-label="Quitar línea">Quitar</button></div>`).join('') || '<p class="q">Sin líneas todavía.</p>';
+  $('#d-tot').textContent = 'Total: ' + pesos(D.partes.reduce((s, x) => s + (+x.v || 0), 0));
+}
+function dlgUsuario() {
+  abrir('usuario', null, `<h2 id="dlg-t">Agregar usuario</h2>
+  <label for="d-n">Nombre<input id="d-n" maxlength="40" autocomplete="off"></label>
+  <label for="d-u">Usuario<span class="q">Letras minúsculas, números, punto o guion</span><input id="d-u" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off"></label>
+  <label for="d-c">Clave<span class="q">Mínimo 6 caracteres. Dísela a la persona</span><input id="d-c" type="text" autocomplete="off" spellcheck="false"></label>
+  <label for="d-rol">Qué puede hacer<select id="d-rol"><option value="ventas">Ventas: pedidos, inventario y clientas</option><option value="admin">Administrador: todo, con costos y ganancia</option></select></label>`);
+}
+function dlgClave() {
+  abrir('clave', null, `<h2 id="dlg-t">Cambiar mi clave</h2>
+  <label for="d-a">Clave actual<input id="d-a" type="password" autocomplete="current-password"></label>
+  <label for="d-c">Clave nueva<span class="q">Mínimo 6 caracteres</span><input id="d-c" type="password" autocomplete="new-password"></label>`);
+}
+async function guardarDlg() {
+  const g = id => $('#' + id), mal = (id, t) => { g(id)?.focus(); aviso(t); };
+  try {
+    if (D.tipo === 'pago') {
+      const p = S.pedidos.find(x => x.id === D.id), v = Math.round(num(g('d-v').value)), m = g('d-m').value;
+      if (!(v > 0) || v > saldo(p)) return mal('d-v', `Escribe un valor entre $1 y ${pesos(saldo(p))}`);
+      await runTransaction(db, async tx => { const r = doc(db, 'pedidos', D.id), s = await tx.get(r), q = s.data();
+        if (!['porpagar', 'apartado'].includes(q.estado)) throw new Error('Ese pedido ya no espera pagos');
+        const pagado = (q.pagado || 0) + v; if (pagado > q.total) throw new Error('El pago es mayor que lo que falta');
+        tx.update(r, { pagos: [...(q.pagos || []), { v, metodo: m, fecha: hoyISO(), at: Date.now(), por: S.perfil.nombre }], pagado, estado: pagado >= q.total ? 'pagado' : 'apartado' }); });
+      S.np.metodo = m; cerrar(); return aviso(v >= saldo(p) ? 'Pago completo. Ya se puede despachar' : `Abono de ${pesos(v)} registrado`);
+    }
+    if (D.tipo === 'cancelar') { cerrar(); return cancelar(D.id); }
+    if (D.tipo === 'producto') {
+      const nombre = g('d-n').value.trim(), precio = g('d-p').value.trim() ? Math.round(num(g('d-p').value)) : 0, receta = g('d-r').value, f = g('d-f').value, activo = g('d-a').checked;
+      if (!nombre) return mal('d-n', 'Escribe el nombre');
+      if (!(precio >= 0) || (precio > 0 && precio < 100)) return mal('d-p', 'Revisa el precio');
+      const datos = { nombre, precio, receta, foto: f, activo };
+      if (D.id) await updateDoc(doc(db, 'productos', D.id), datos);
+      else { const st = Math.round(num(g('d-s').value)); if (!(st >= 0)) return mal('d-s', 'Revisa las unidades'); await addDoc(collection(db, 'productos'), { ...datos, tipo: 'otro', stock: st, orden: S.productos.length + 1 }); }
+      cerrar(); return aviso(D.id ? 'Producto actualizado' : 'Producto agregado');
+    }
+    if (D.tipo === 'receta') {
+      const nombre = g('d-n').value.trim(), nota = g('d-no').value.trim(), ps = D.partes.map(x => ({ n: x.n.trim(), v: Math.round(+x.v || 0) })).filter(x => x.n || x.v);
+      if (!nombre) return mal('d-n', 'Escribe el nombre');
+      if (ps.some(x => !x.n || !(x.v > 0))) return aviso('Cada línea necesita nombre y un valor mayor que cero');
+      if (D.id) await updateDoc(doc(db, 'recetas', D.id), { nombre, nota, partes: ps });
+      else await addDoc(collection(db, 'recetas'), { nombre, nota, partes: ps, orden: Object.keys(S.recetas).length + 1 });
+      cerrar(); return aviso('Costos guardados. La ganancia ya usa estos valores');
+    }
+    if (D.tipo === 'usuario') {
+      const nombre = g('d-n').value.trim(), u = g('d-u').value.trim().toLowerCase(), c = g('d-c').value, rol = g('d-rol').value;
+      if (!nombre) return mal('d-n', 'Escribe el nombre');
+      if (!usuarioValido(u)) return mal('d-u', 'El usuario debe tener de 3 a 20 letras minúsculas o números');
+      if (S.usuarios.some(x => x.usuario === u)) return mal('d-u', 'Ese usuario ya existe');
+      if (c.length < 6) return mal('d-c', 'La clave debe tener mínimo 6 caracteres');
+      $('#dlg-ok').disabled = true;
+      const cred = await createUserWithEmailAndPassword(auth2, correo(u), c); await signOut(auth2);
+      await setDoc(doc(db, 'usuarios', cred.user.uid), { nombre, usuario: u, rol, activo: true, creado: serverTimestamp(), creadoPor: S.yo.uid });
+      cerrar(); return aviso(`Listo. ${nombre} entra con el usuario ${u}`);
+    }
+    if (D.tipo === 'clave') {
+      const a = g('d-a').value, c = g('d-c').value;
+      if (!a) return mal('d-a', 'Escribe tu clave actual'); if (c.length < 6) return mal('d-c', 'La clave nueva debe tener mínimo 6 caracteres');
+      await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, a)); await updatePassword(auth.currentUser, c);
+      cerrar(); return aviso('Clave cambiada');
+    }
+  } catch (e) { const ok = $('#dlg-ok'); if (ok) ok.disabled = false; aviso(e.code ? errorTexto(e) : e.message); }
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('submit', e => {
+  e.preventDefault(); const id = e.target.id;
+  if (id === 'f-entrar') { const u = $('#e-u').value.trim().toLowerCase(), c = $('#e-c').value; if (!u || !c) return aviso('Escribe tu usuario y tu clave'); const b = $('#f-entrar button'); b.disabled = true; b.textContent = 'Entrando…';
+    return signInWithEmailAndPassword(auth, correo(u), c).catch(err => { b.disabled = false; b.textContent = 'Entrar'; aviso(errorTexto(err)); $('#e-c').select(); }); }
+  if (id === 'f-setup') return crearAdmin();
+  if (id === 'f-pedido') return guardarPedido();
+  if (id === 'f-dlg') return guardarDlg();
+  if (id === 'f-compra') {
+    const g = k => $('#' + k), fecha = g('c-fecha').value, prov = g('c-prov').value.trim(), que = g('c-que').value.trim(), q = num(g('c-cant').value), c = num(g('c-cos').value), mal = (k, t) => { g(k).focus(); aviso(t); };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha > hoyISO()) return mal('c-fecha', 'Revisa la fecha');
+    if (!prov) return mal('c-prov', 'Escribe a quién le compraron'); if (!que) return mal('c-que', 'Escribe qué compraron');
+    if (!(q > 0)) return mal('c-cant', 'Escribe la cantidad, por ejemplo 250'); if (!(c > 0)) return mal('c-cos', 'Escribe el costo por unidad, por ejemplo 700');
+    return addDoc(collection(db, 'compras'), { fecha, proveedor: prov, que, cantidad: q, costo: Math.round(c), por: S.perfil.nombre, at: serverTimestamp() })
+      .then(() => { ['c-prov', 'c-que', 'c-cant', 'c-cos'].forEach(k => delete S.f[k]); aviso(`Compra guardada: ${pesos(q * c)}`); pintar(); $('#c-prov')?.focus(); }).catch(err => aviso(errorTexto(err)));
+  }
+});
+document.addEventListener('input', e => { const t = e.target;
+  if (t.closest('#panel') && t.id && !t.dataset.stin && t.type !== 'search') S.f[t.id] = t.value;
+  if (t.id === 'busca') { S.busca = t.value; pintar(); }
+  if (t.dataset.pn !== undefined) D.partes[+t.dataset.pn].n = t.value;
+  if (t.dataset.pv !== undefined) { D.partes[+t.dataset.pv].v = num(t.value) || 0; $('#d-tot').textContent = 'Total: ' + pesos(D.partes.reduce((s, x) => s + (+x.v || 0), 0)); }
+});
+document.addEventListener('change', e => { const t = e.target;
+  if (t.id === 'importar' && t.files?.[0]) return importar(t.files[0]);
+  if (t.id === 'np-can') S.np.canal = t.value; if (t.id === 'np-met') S.np.metodo = t.value;
+  if (t.dataset.stin) { const p = prod(t.dataset.stin), v = num(t.value); if (p && v !== p.stock) ajustarStock(p.id, v); }
+  if (t.id === 'comision' || t.id === 'abono') { const v = num(t.value); if (!(Number.isInteger(v) && v >= 0 && v <= 100)) { t.blur(); aviso('Escribe un porcentaje de 0 a 100'); return pintar(); }
+    updateDoc(doc(db, 'config', 'negocio'), { [t.id]: v }).then(() => aviso(t.id === 'comision' ? `Comisión: ${v}%` : `Abono sugerido: ${v}%`)).catch(err => aviso(errorTexto(err))); }
+});
+async function importar(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (d?.tipo !== 'sunglow-hoja-de-compras' || !d.recetas || !Array.isArray(d.compras)) throw new Error('Ese archivo no es la hoja de compras de Sun Glow');
+    if (S.compras.length) throw new Error('Ya hay compras anotadas. La hoja solo se carga una vez');
+    const b = writeBatch(db); let n = 0;
+    for (const [id, r] of Object.entries(d.recetas)) {
+      const ps = (r.partes || []).map(x => ({ n: String(x.n).slice(0, 40), v: Math.round(+x.v) })).filter(x => x.n && x.v > 0);
+      b.set(doc(db, 'recetas', id), { nombre: String(r.nombre || S.recetas[id]?.nombre || id).slice(0, 60), nota: String(r.nota || '').slice(0, 80), orden: r.orden || S.recetas[id]?.orden || 9, partes: ps }, { merge: true });
+    }
+    for (const c of d.compras) {
+      const [fecha, proveedor, que, cantidad, costo] = c;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !que || !(cantidad > 0) || !(costo > 0)) throw new Error('El archivo tiene una compra incompleta');
+      b.set(doc(collection(db, 'compras')), { fecha, proveedor: proveedor || '', que, cantidad, costo: Math.round(costo), por: 'Hoja de compras', at: serverTimestamp() }); n++;
+    }
+    await b.commit(); aviso(`Listo: costos de ${Object.keys(d.recetas).length} productos y ${n} compras cargadas`);
+  } catch (e) { aviso(e.code ? errorTexto(e) : e.message.startsWith('Unexpected') ? 'No se pudo leer el archivo' : e.message); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (b.id === 'salir') return signOut(auth);
+  if (b.id === 'micuenta') return dlgClave();
+  if (b.id === 'ir-form') { $('#f-pedido').scrollIntoView({ behavior: 'smooth', block: 'start' }); return setTimeout(() => $('#np-nom')?.focus({ preventScroll: true }), 400); }
+  if (b.id === 'dlg-no') return cerrar();
+  if (d.tab) { S.tab = d.tab; return pintar(true); }
+  if (d.mas) { S.carrito[d.mas] = (S.carrito[d.mas] || 0) + 1; return pintar(); }
+  if (d.menos) { S.carrito[d.menos] = Math.max(0, (S.carrito[d.menos] || 0) - 1); return pintar(); }
+  if (d.npPago) { S.np.pago = d.npPago; return pintar(); }
+  if (d.filtro) { S.filtro = d.filtro; return pintar(); }
+  if (d.pagar) return dlgPago(d.pagar);
+  if (d.cancelar) return dlgCancelar(d.cancelar);
+  if (d.enviar) return cambiarEstado(d.enviar, ['pagado'], 'enviado', 'Pedido marcado como enviado');
+  if (d.entregar) return cambiarEstado(d.entregar, ['enviado'], 'entregado', 'Pedido entregado');
+  if (d.st) { const [id, s] = d.st.split('|'), p = prod(id); if (p) ajustarStock(id, p.stock + +s); return; }
+  if (d.editp) return dlgProducto(d.editp);
+  if (b.id === 'nuevo-prod') return dlgProducto(null);
+  if (d.editr) return dlgReceta(d.editr);
+  if (b.id === 'nueva-receta') return dlgReceta(null);
+  if (b.id === 'd-mas') { D.partes.push({ n: '', v: 0 }); pintarPartes(); return $(`[data-pn="${D.partes.length - 1}"]`).focus(); }
+  if (d.pq !== undefined) { D.partes.splice(+d.pq, 1); return pintarPartes(); }
+  if (d.borrarc) { const c = S.compras.find(x => x.id === d.borrarc); if (!c) return; D.tipo = 'borrarc'; D.id = c.id;
+    $('#f-dlg').innerHTML = `<h2 id="dlg-t">¿Borrar esta compra?</h2><p>${esc(c.que)}, ${miles(c.cantidad)} × ${pesos(c.costo)} = ${pesos(c.cantidad * c.costo)}. No se puede deshacer.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="b c peligro" id="borrar-si">Sí, borrar</button><button type="button" class="b c s" id="dlg-no">No</button></div>`;
+    return $('#dlg').showModal(); }
+  if (b.id === 'borrar-si') { cerrar(); return deleteDoc(doc(db, 'compras', D.id)).then(() => aviso('Compra borrada')).catch(err => aviso(errorTexto(err))); }
+  if (b.id === 'nuevo-usuario') return dlgUsuario();
+  if (d.activar) { const u = S.usuarios.find(x => x.id === d.activar); return updateDoc(doc(db, 'usuarios', u.id), { activo: !u.activo }).then(() => aviso(u.activo ? `${u.nombre} ya no puede entrar` : `${u.nombre} puede entrar de nuevo`)).catch(err => aviso(errorTexto(err))); }
+  if (d.rol) { const u = S.usuarios.find(x => x.id === d.rol); return updateDoc(doc(db, 'usuarios', u.id), { rol: u.rol === 'admin' ? 'ventas' : 'admin' }).then(() => aviso('Permisos cambiados')).catch(err => aviso(errorTexto(err))); }
+});
+</script>
+</body>
+</html>

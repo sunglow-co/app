@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// Reglas de seguridad de la app de Sun Glow.
+// Se publican en Firebase › Firestore Database › Reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function conSesion() {
+      return request.auth != null;
+    }
+    function perfilRef() {
+      return /databases/$(database)/documents/usuarios/$(request.auth.uid);
+    }
+    function tienePerfil() {
+      return conSesion() && exists(perfilRef());
+    }
+    // Cualquier persona con usuario activo: vende, ve pedidos e inventario.
+    function activo() {
+      return tienePerfil() && get(perfilRef()).data.activo == true;
+    }
+    // Administrador: además ve costos, compras, ganancia y maneja usuarios.
+    function esAdmin() {
+      return activo() && get(perfilRef()).data.rol == 'admin';
+    }
+    function setupHecho() {
+      return exists(/databases/$(database)/documents/config/setup);
+    }
+
+    // Usuarios. Cada quien lee el suyo; el administrador los maneja todos.
+    // La única excepción es el primer administrador, que se crea a sí mismo
+    // una sola vez, junto con config/setup.
+    match /usuarios/{uid} {
+      allow read: if conSesion() && (request.auth.uid == uid || esAdmin());
+      allow create: if (esAdmin()
+          && request.resource.data.rol in ['admin', 'ventas']
+          && request.resource.data.activo is bool)
+        || (conSesion()
+          && request.auth.uid == uid
+          && request.resource.data.rol == 'admin'
+          && request.resource.data.activo == true
+          && !setupHecho()
+          && existsAfter(/databases/$(database)/documents/config/setup));
+      // Un administrador no se puede quitar a sí mismo el rol ni desactivarse.
+      allow update: if esAdmin()
+        && request.resource.data.rol in ['admin', 'ventas']
+        && request.resource.data.activo is bool
+        && request.resource.data.usuario == resource.data.usuario
+        && (uid != request.auth.uid
+            || (request.resource.data.rol == 'admin' && request.resource.data.activo == true));
+      allow delete: if false;
+    }
+
+    // Marca de que ya existe el primer administrador. Se puede leer sin sesión
+    // para saber si mostrar "Crear la cuenta de administrador"; nunca se modifica.
+    match /config/setup {
+      allow read: if true;
+      allow create: if conSesion()
+        && !setupHecho()
+        && request.resource.data.admin == request.auth.uid
+        && getAfter(perfilRef()).data.rol == 'admin';
+      allow update, delete: if false;
+    }
+
+    // Comisión y abono sugerido.
+    match /config/negocio {
+      allow read: if activo();
+      allow write: if esAdmin();
+    }
+
+    // Productos. Quien vende solo puede cambiar la cantidad, nunca a menos de cero.
+    match /productos/{id} {
+      allow read: if activo();
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin()
+        || (activo()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+            && request.resource.data.stock is int
+            && request.resource.data.stock >= 0);
+    }
+
+    // Costos y compras: solo el administrador.
+    match /recetas/{id} {
+      allow read, write: if esAdmin();
+    }
+    match /compras/{id} {
+      allow read, create, update, delete: if esAdmin();
+    }
+
+    // Número consecutivo de pedidos: solo sube de a uno.
+    match /contadores/pedidos {
+      allow read: if activo();
+      allow create: if activo() && request.resource.data.n == 1001;
+      allow update: if activo() && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // Pedidos. El número es el del contador y no se repite.
+    // Una vez creado, los productos, el total y quién lo tomó no cambian.
+    match /pedidos/{id} {
+      allow read: if activo();
+      allow create: if activo()
+        && id == string(request.resource.data.num)
+        && getAfter(/databases/$(database)/documents/contadores/pedidos).data.n == request.resource.data.num
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.estado in ['porpagar', 'apartado', 'pagado']
+        && request.resource.data.total is int
+        && request.resource.data.total > 0;
+      allow update: if activo()
+        && request.resource.data.num == resource.data.num
+        && request.resource.data.items == resource.data.items
+        && request.resource.data.total == resource.data.total
+        && request.resource.data.creadoPor == resource.data.creadoPor
+        && request.resource.data.estado in ['porpagar', 'apartado', 'pagado', 'enviado', 'entregado', 'cancelado'];
+      allow delete: if false;
+    }
+  }
+}
