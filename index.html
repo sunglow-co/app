@@ -101,6 +101,9 @@ dialog::backdrop{background:rgba(43,10,15,.45)}
 #aviso.ver{opacity:1}
 @media(max-width:560px){.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}}
 
+/* links */
+.lk{display:grid;gap:8px}.lk .url{font-size:14px;color:var(--tinta);background:var(--arena);border-color:var(--arena)}
+
 /* plazos, cambios y lotes */
 .alerta{color:var(--rojo);font-weight:600}
 .caja.mal{border:2px solid var(--rojo);display:grid;gap:4px}
@@ -229,7 +232,7 @@ const PRODUCTOS0 = [
 
 /* ---------- estado ---------- */
 const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30, plazo: 8 },
-  lic: undefined, soporte: false, web: [], desdeWeb: null, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
+  lic: undefined, soporte: false, web: [], links: [], desdeWeb: null, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
 const esAdmin = () => S.perfil?.rol === 'admin';
 const esMant = () => !!S.yo && S.yo.uid === S.mantId;   // Mantenimiento: soporte NEXORA, la primera cuenta creada
 
@@ -465,11 +468,12 @@ function escuchar() {
     oye(collection(db, 'recetas'), s => { S.recetas = Object.fromEntries(s.docs.map(d => [d.id, { id: d.id, ...d.data() }])); }, 'recetas');
     oye(collection(db, 'compras'), s => { S.compras = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'compras');
     oye(collection(db, 'usuarios'), s => { S.usuarios = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'usuarios');
+    S.subs.push(onSnapshot(collection(db, 'links'), s => { S.links = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creado?.toMillis?.() ?? 9e15) - (a.creado?.toMillis?.() ?? 9e15)); pintar(); }, e => { console.warn('links', e.code || e); S.links = []; }));
   }
 }
 
 /* ---------- pintar ---------- */
-const tabs = () => esAdmin() ? ['Hoy', 'Nuevo pedido', 'Pedidos', 'Inventario', 'Compras', 'Clientas', 'Usuarios'] : ['Hoy', 'Nuevo pedido', 'Pedidos', 'Inventario', 'Clientas'];
+const tabs = () => esAdmin() ? ['Hoy', 'Nuevo pedido', 'Pedidos', 'Inventario', 'Compras', 'Clientas', 'Redes', 'Usuarios'] : ['Hoy', 'Nuevo pedido', 'Pedidos', 'Inventario', 'Clientas'];
 function pintar(sube) {
   if ($('#app').hidden) return;
   const a = document.activeElement, id = a?.id && $('#panel').contains(a) ? a.id : null, sel = id && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
@@ -483,6 +487,13 @@ function pintar(sube) {
   if (sube) scrollTo(0, 0);
 }
 
+/* ---------- links de la tienda por publicación ---------- */
+const TIENDA = new URL('tienda/', location.origin + location.pathname.replace(/[^/]*$/, '')).href;
+const linkUrl = l => { const d = l.destino || ''; return `${TIENDA}?de=${encodeURIComponent(l.id)}${d.startsWith('p:') ? '&p=' + encodeURIComponent(d.slice(2)) : ''}${d.startsWith('c:') ? '#' + d.slice(2) : ''}`; };
+const destinoTxt = d => !d ? 'Toda la tienda' : d === 'c:dual' ? 'Colección Dual' : d === 'c:ocaso' ? 'Colección Ocaso' : d.startsWith('p:') ? (prod(d.slice(2))?.nombre || 'Un producto que ya no está') : d;
+const nombreLink = ref => S.links.find(l => l.id === ref)?.nombre || ref;
+const slugLink = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'link';
+
 /* ---------- pedidos que llegan de la tienda en línea ---------- */
 const codWeb = w => 'W-' + w.id.slice(0, 5).toUpperCase();
 const lineasWeb = w => (Array.isArray(w.items) ? w.items : []).slice(0, 12).map(x => ({ id: String(x?.id || ''), sal: String(x?.salida || ''), q: Math.max(1, Math.min(20, Math.round(+x?.q || 1))) }));
@@ -492,7 +503,7 @@ function tarjetaWeb(w) {
   const wa = celWa(c.cel), msg = `Hola ${c.nombre || ''}, te escribimos de Sun Glow por tu pedido ${codWeb(w)} de la página.`;
   return `<article class="ped web"><div class="lin"><h3>${esc(c.nombre)}${c.ciudad ? ', ' + esc(c.ciudad) : ''}</h3><span class="est porpagar">De la página</span></div>
   <div class="pf">${ls.slice(0, 4).map(l => `<span class="foto">${foto(prod(l.id) || { nombre: '?' })}</span>`).join('')}<p>${ls.map(l => (prod(l.id) ? esc(nombreLinea(l.sal && !prod(l.sal) ? { ...l, sal: '' } : l)) : 'Un producto que ya no está') + (l.q > 1 ? `, ${l.q} unidades` : '')).join('<br>')}</p></div>
-  <div class="lin"><p class="q">${codWeb(w)}, ${esc(cuando)}</p><b class="n">${pesos(t)}</b></div>
+  <div class="lin"><p class="q">${codWeb(w)}, ${esc(cuando)}${w.ref ? `. Llegó por el link «${esc(nombreLink(w.ref))}»` : ''}</p><b class="n">${pesos(t)}</b></div>
   <p class="q">Celular ${esc(c.cel)}${c.direccion ? '. ' + esc(c.direccion) : ''}</p>${w.nota ? `<p class="q">${esc(w.nota)}</p>` : ''}
   <div class="acc"><button type="button" class="b c" data-web-pasar="${w.id}">Pasar a pedido</button>${wa.length >= 10 ? `<a class="b c s" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Escribirle</a>` : ''}<button type="button" class="b c s" data-web-desc="${w.id}">Descartar</button></div></article>`;
 }
@@ -515,7 +526,7 @@ function tarjetaPedido(p) {
   const c = p.clienta || {};
   return `<article class="ped"><div class="lin"><h3>${esc(c.nombre)}${c.ciudad ? ', ' + esc(c.ciudad) : ''}</h3><span class="est ${p.estado}">${ESTADO[p.estado]}</span></div>
   <div class="pf">${p.items.map(l => `<span class="foto">${foto(prod(l.id) || { nombre: l.nombre })}</span>`).slice(0, 4).join('')}<p>${p.items.map(l => esc(l.nombre) + (l.q > 1 ? `, ${l.q} unidades` : '')).join('<br>')}</p></div>
-  <div class="lin"><p class="q">Pedido ${p.num}, ${fechaCorta(p.fecha)}, por ${esc(p.canal)}${p.vendedor ? '. Lo tomó ' + esc(p.vendedor) : ''}</p><b class="n">${pesos(p.total)}</b></div>
+  <div class="lin"><p class="q">Pedido ${p.num}, ${fechaCorta(p.fecha)}, por ${esc(p.canal)}${p.ref ? ` (link «${esc(nombreLink(p.ref))}»)` : ''}${p.vendedor ? '. Lo tomó ' + esc(p.vendedor) : ''}</p><b class="n">${pesos(p.total)}</b></div>
   ${c.cel ? `<p class="q">Celular ${esc(c.cel)}</p>` : ''}${p.nota ? `<p class="q">${esc(p.nota)}</p>` : ''}
   ${p.estado === 'apartado' ? `<p><b>Abonó ${pesos(p.pagado)}. Falta ${pesos(saldo(p))}</b></p>` : ''}${p.estado === 'porpagar' ? `<p><b>Falta pagar ${pesos(p.total)}</b></p>` : ''}
   ${enReserva(p) ? (resVencida(p) ? `<p class="alerta">El plazo venció el ${fechaCorta(venceRes(p))}. Cobra lo que falta o cancela el pedido para liberar las prendas.</p>` : `<p class="q">Prendas separadas hasta ${venceRes(p) === hoyISO() ? 'hoy' : 'el ' + fechaCorta(venceRes(p))}</p>`) : ''}
@@ -624,6 +635,23 @@ Compras() {
     return `<details class="caja compra" data-k="${f}"${i === 0 ? ' open' : ''}><summary><span><b>${fechaLarga(f)}</b><span class="q">${esc(provs(l))}. ${l.length} ${l.length === 1 ? 'línea' : 'líneas'}</span></span><b class="n">${pesos(l.reduce((s, c) => s + c.cantidad * c.costo, 0))}</b></summary>
     <div>${l.map(x => `<div class="lin"><div><b>${esc(x.que)}</b><span class="q">${x.proveedor ? esc(x.proveedor) + '. ' : ''}${miles(x.cantidad)} × ${pesos(x.costo)}</span></div><b class="n">${pesos(x.cantidad * x.costo)}</b><button type="button" class="x" data-borrarc="${x.id}" aria-label="Borrar ${esc(x.que)}">Borrar</button></div>`).join('')}</div></details>`; }).join('') || '<p class="vacio">Todavía no hay compras.</p>'}</div>`;
 },
+Redes() {
+  const ps = S.productos.filter(p => p.activo && p.precio > 0);
+  const opts = [['', 'Toda la tienda'], ['c:dual', 'Colección Dual'], ['c:ocaso', 'Colección Ocaso'], ...ps.map(p => ['p:' + p.id, p.nombre])];
+  const sel = S.f['lk-d'] ?? '';
+  const est = l => { const ped = S.pedidos.filter(p => p.ref === l.id && p.estado !== 'cancelado'), v = ped.filter(p => VENDIDO.includes(p.estado)).reduce((t, p) => t + totalReal(p), 0), pend = S.web.filter(w => w.ref === l.id).length; return { n: ped.length, v, pend }; };
+  const todos = S.links.map(l => ({ l, ...est(l) })), tn = todos.reduce((t, x) => t + x.n, 0), tv = todos.reduce((t, x) => t + x.v, 0);
+  return `<h2>Redes</h2><p>Cada publicación o historia lleva su propio link a la tienda. Así se ve cuántos pedidos trajo cada una.</p>
+  <form class="caja" id="f-link" novalidate><h3>Crear un link</h3>
+  <label for="lk-n">¿Para qué publicación es?<span class="q">Por ejemplo: Historia Dual 3 de enero, o Perfil para el link de la biografía</span><input id="lk-n" maxlength="40" autocomplete="off" value="${val('lk-n')}"></label>
+  <label for="lk-d">¿A dónde lleva?<select id="lk-d">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+  <button class="b" type="submit">Crear link</button></form>
+  ${todos.length ? `<div class="kpis"><div class="kpi"><span class="q">Pedidos que llegaron por links</span><strong>${tn}</strong><span class="q">De ${todos.length} ${todos.length === 1 ? 'link' : 'links'}</span></div><div class="kpi r"><span class="q">Vendido por links</span><strong class="n">${pesos(tv)}</strong><span class="q">Pedidos pagados</span></div></div>` : ''}
+  <div class="lista"><h3>Tus links</h3>${todos.length ? todos.map(({ l, n, v, pend }) => `<article class="caja lk"><div class="lin"><h3>${esc(l.nombre)}</h3><b>${n} ${n === 1 ? 'pedido' : 'pedidos'}</b></div>
+  <p class="q">Lleva a: ${esc(destinoTxt(l.destino))}${l.creado?.toDate ? ', creado el ' + l.creado.toDate().toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '') : ''}</p>
+  <label for="lk-u-${l.id}" class="q">Link<input id="lk-u-${l.id}" class="url" readonly value="${esc(linkUrl(l))}"></label>
+  <div class="lin"><span class="q">Vendido ${pesos(v)}${pend ? `. ${pend} por pasar a pedido` : ''}</span><button type="button" class="b c" data-copiar="${l.id}">Copiar link</button></div></article>`).join('') : '<p class="vacio">Todavía no hay links. Crea uno para tu próxima publicación.</p>'}</div>`;
+},
 Clientas() {
   const m = new Map();
   [...S.pedidos].reverse().forEach(o => { if (o.estado === 'cancelado') return; const c = o.clienta || {}, cel = (c.cel || '').replace(/\D/g, ''), k = cel || (c.nombre || '').trim().toLowerCase();
@@ -666,7 +694,8 @@ async function guardarPedido() {
   try {
     const webId = S.desdeWeb && S.web.some(w => w.id === S.desdeWeb) ? S.desdeWeb : null;
     const n = await runTransaction(db, async tx => {
-      if (webId) { const w = await tx.get(doc(db, 'solicitudes', webId)); if (!w.exists() || w.data().estado !== 'nueva') throw new Error('Ese pedido de la página ya lo atendió otra persona'); }
+      let ref = '';
+      if (webId) { const w = await tx.get(doc(db, 'solicitudes', webId)); if (!w.exists() || w.data().estado !== 'nueva') throw new Error('Ese pedido de la página ya lo atendió otra persona'); ref = String(w.data().ref || '').slice(0, 30); }
       const cRef = doc(db, 'contadores', 'pedidos'), c = await tx.get(cRef);
       const req = [...necesita(items)], ss = [];
       for (const [id] of req) ss.push(await tx.get(doc(db, 'productos', id)));
@@ -683,7 +712,7 @@ async function guardarPedido() {
         lotesPed[id] = r.sacados; tx.update(doc(db, 'productos', id), { stock: d.stock - q, lotes: r.lotes }); });
       tx.set(doc(db, 'pedidos', String(n)), { num: n, fecha: hoy, at: serverTimestamp(), clienta: { nombre, cel, ciudad }, canal: np.canal, nota, items, total,
         pagos: v > 0 ? [{ v, metodo, fecha: hoy, at: Date.now(), por: S.perfil.nombre }] : [], pagado: v, estado: v >= total ? 'pagado' : v > 0 ? 'apartado' : 'porpagar',
-        creadoPor: S.yo.uid, vendedor: S.perfil.nombre, ...(Object.keys(lotesPed).length ? { lotes: lotesPed } : {}) });
+        creadoPor: S.yo.uid, vendedor: S.perfil.nombre, ...(Object.keys(lotesPed).length ? { lotes: lotesPed } : {}), ...(ref ? { ref } : {}) });
       if (webId) tx.update(doc(db, 'solicitudes', webId), { estado: 'pasada', pedido: n, por: S.perfil.nombre, en: serverTimestamp() });
       return n;
     });
@@ -741,6 +770,14 @@ async function guardarCambio(ui, aId, aSal, metodo) {
     const nombre = aSal ? `${a.nombre} con ${snap[aSal].nombre.toLowerCase()}` : a.nombre, dif = a.precio - de.precio;
     tx.update(r, { cambios: [...(q.cambios || []), { u: ui, de, a: { id: aId, salida: aSal, nombre, precio: a.precio }, dif, metodo: dif ? metodo : '', fecha: hoy, at: Date.now(), por: S.perfil.nombre }] });
   });
+}
+
+async function crearLink() {
+  const nombre = ($('#lk-n')?.value || '').trim(), destino = $('#lk-d')?.value || '';
+  if (nombre.length < 3) { $('#lk-n').focus(); return aviso('Escribe para qué publicación es el link'); }
+  const id = `${slugLink(nombre)}-${Math.random().toString(36).slice(2, 5)}`;
+  try { await setDoc(doc(db, 'links', id), { nombre: nombre.slice(0, 40), destino, creado: serverTimestamp(), por: S.perfil.nombre }); delete S.f['lk-n']; pintar(); aviso('Link creado. Cópialo y pégalo en la publicación'); }
+  catch (e) { aviso(errorTexto(e)); }
 }
 
 /* ---------- ventanas ---------- */
@@ -904,6 +941,7 @@ document.addEventListener('submit', e => {
     return signInWithEmailAndPassword(auth, correo(u), c).catch(err => { b.disabled = false; b.textContent = 'Entrar'; aviso(errorTexto(err)); $('#e-c').select(); }); }
   if (id === 'f-setup') return crearAdmin();
   if (id === 'f-pedido') return guardarPedido();
+  if (id === 'f-link') return crearLink();
   if (id === 'f-dlg') return guardarDlg();
   if (id === 'f-compra') {
     const g = k => $('#' + k), fecha = g('c-fecha').value, prov = g('c-prov').value.trim(), que = g('c-que').value.trim(), q = num(g('c-cant').value), c = num(g('c-cos').value), mal = (k, t) => { g(k).focus(); aviso(t); };
@@ -922,6 +960,7 @@ document.addEventListener('input', e => { const t = e.target;
 });
 document.addEventListener('change', e => { const t = e.target;
   if (t.id === 'importar' && t.files?.[0]) return importar(t.files[0]);
+  if (t.id === 'lk-d') S.f['lk-d'] = t.value;
   if (t.id === 'np-can') S.np.canal = t.value; if (t.id === 'np-met') S.np.metodo = t.value;
   if (t.dataset.stin) { const p = prod(t.dataset.stin), v = num(t.value); if (p && v !== p.stock) ajustarStock(p.id, v); }
   if (t.dataset.lote) { const [id, i] = t.dataset.lote.split('|'), p = prod(id), v = num(t.value); if (p && v !== lotesDe(p)[+i]?.c) ajustarLote(id, +i, v); }
@@ -962,6 +1001,8 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   if (d.menos) { const l = [...S.carrito].reverse().find(x => x.id === d.menos && x.q > 0); if (l) l.q--; S.carrito = S.carrito.filter(x => x.q > 0); if (!S.carrito.length) S.desdeWeb = null; return pintar(); }
   if (d.webPasar) return pasarWeb(d.webPasar);
   if (d.cambio) return dlgCambio(d.cambio);
+  if (d.copiar) { const l = S.links.find(x => x.id === d.copiar); if (!l) return; const u = linkUrl(l);
+    return (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => aviso('Link copiado. Pégalo en la publicación o en la historia'), () => { const i = $('#lk-u-' + l.id); i?.select(); aviso('Copia el link que quedó seleccionado'); }); }
   if (d.nuevolote) return dlgLote(d.nuevolote);
   if (b.id === 'soltar-web') { S.desdeWeb = null; S.np.canal = 'WhatsApp'; return pintar(); }
   if (d.webDesc) { const w = S.web.find(x => x.id === d.webDesc); if (!w) return; D.tipo = 'webdesc'; D.id = w.id;

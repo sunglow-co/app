@@ -107,7 +107,8 @@ service cloud.firestore {
     // solo con estos datos y de este tamaño. Nadie de afuera los puede leer, cambiar ni borrar;
     // el equipo los ve y los pasa a pedido (ahí se revisan precios y unidades) o los descarta.
     function solicitudValida(d) {
-      return d.keys().hasOnly(['clienta', 'items', 'total', 'nota', 'at', 'estado', 'origen'])
+      return d.keys().hasOnly(['clienta', 'items', 'total', 'nota', 'at', 'estado', 'origen', 'ref'])
+        && d.get('ref', '') is string && d.get('ref', '').size() <= 30
         && d.estado == 'nueva' && d.origen == 'web' && d.at == request.time
         && d.clienta is map && d.clienta.keys().hasOnly(['nombre', 'cel', 'ciudad', 'direccion'])
         && d.clienta.nombre is string && d.clienta.nombre.size() >= 2 && d.clienta.nombre.size() <= 40
@@ -126,6 +127,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'pedido', 'por', 'en'])
         && request.resource.data.estado in ['pasada', 'descartada'];
       allow delete: if false;
+    }
+
+    // Links de la tienda para cada publicación o historia: los maneja el administrador.
+    match /links/{id} {
+      allow read, write: if esAdmin();
     }
 
     // Pedidos. El número es el del contador y no se repite.

@@ -197,6 +197,13 @@ const may = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 const SAL_MATCH = { rr: 's-roja', cz: 's-azul', lv: 's-verde', nf: 's-fucsia', yr: 's-rosa', ya: 's-azul', am: 's-morada' };   // la salida del mismo tono
 const LOOK_FOTO = new Set(['rr', 'cz', 'lv', 'nf', 'yr', 'ya', 'am']);
 
+/* ---------- de qué publicación llegó (el link trae ?de=...) y qué prenda abrir (?p=...) ---------- */
+const QS = new URLSearchParams(location.search), REF_KEY = 'sunglow-de';
+const limpiarRef = v => String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
+try { const de = limpiarRef(QS.get('de')); if (de) localStorage.setItem(REF_KEY, JSON.stringify({ de, t: Date.now() })); } catch {}
+const refActual = () => { try { const r = JSON.parse(localStorage.getItem(REF_KEY)); return r && r.de && Date.now() - r.t < 7 * 864e5 ? limpiarRef(r.de) : ''; } catch { return ''; } };
+let abrirP = limpiarRef(QS.get('p'));
+
 /* ---------- catálogo ---------- */
 let P = [], cargado = false, falla = false;
 const pr = id => P.find(p => p.id === id);
@@ -317,7 +324,7 @@ async function confirmar() {
   if (falta) { aviso(`Ya no alcanza ${nombreLinea(falta).toLowerCase()}. Revisa tu pedido`); return bolsa(); }
   const t = total(), it = ls.map(l => ({ n: nombreLinea(l), q: l.q }));
   const datos = { clienta: { nombre: F.nom.trim().slice(0, 40), cel: F.cel.trim().slice(0, 20), ciudad: F.ciu.trim().slice(0, 40), direccion: F.dir.trim().slice(0, 120) },
-    items: ls.map(l => ({ id: l.id, q: l.q, ...(l.sal ? { salida: l.sal } : {}) })), total: t, nota: F.nota.trim().slice(0, 300), at: serverTimestamp(), estado: 'nueva', origen: 'web' };
+    items: ls.map(l => ({ id: l.id, q: l.q, ...(l.sal ? { salida: l.sal } : {}) })), total: t, nota: F.nota.trim().slice(0, 300), at: serverTimestamp(), estado: 'nueva', origen: 'web', ...(refActual() ? { ref: refActual() } : {}) };
   enviando = true; bolsa();
   try {
     const ref = await Promise.race([addDoc(collection(db, 'solicitudes'), datos), new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 15000))]);
@@ -338,6 +345,7 @@ function agregar(id) {
 onSnapshot(collection(db, 'productos'), s => {
   P = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => typeof p.nombre === 'string').sort((a, b) => (a.orden || 999) - (b.orden || 999) || a.nombre.localeCompare(b.nombre));
   cargado = true; falla = false; refrescar();
+  if (abrirP) { const q = pr(abrirP); abrirP = ''; if (q && q.activo !== false && (vende(q) || q.tipo === 'salida')) { (q.tipo === 'salida' ? $('#salidas') : q.tipo === 'ocaso' ? $('#ocaso') : q.tipo === 'oil' ? $('#oil') : $('#dual'))?.scrollIntoView(); if (vende(q)) ficha(q.id); } }
 }, e => { console.error(e); falla = true; pintar(); });
 
 document.addEventListener('input', e => { if (e.target.id in F) { F[e.target.id] = e.target.value; e.target.removeAttribute('aria-invalid'); } });
