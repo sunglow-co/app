@@ -101,6 +101,14 @@ dialog::backdrop{background:rgba(43,10,15,.45)}
 #aviso.ver{opacity:1}
 @media(max-width:560px){.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}}
 
+/* publicaciones */
+.pubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.pub{display:grid;gap:4px;text-align:left;background:var(--papel);border-radius:16px;padding:8px;align-content:start}
+.pub img{width:100%;height:auto;aspect-ratio:4/5;border-radius:10px;background:var(--arena);object-fit:cover}.pub b{font-size:15px;line-height:1.25}.pub .q{font-size:13px}.pub .est{justify-self:start}
+.pubgrande{width:100%;height:auto;aspect-ratio:4/5;border-radius:14px;background:var(--arena)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#f-dlg ol{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+
 /* links */
 .lk{display:grid;gap:8px}.lk .url{font-size:14px;color:var(--tinta);background:var(--arena);border-color:var(--arena)}
 
@@ -232,7 +240,7 @@ const PRODUCTOS0 = [
 
 /* ---------- estado ---------- */
 const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30, plazo: 8 },
-  lic: undefined, soporte: false, web: [], links: [], desdeWeb: null, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
+  lic: undefined, soporte: false, web: [], links: [], pubs: [], desdeWeb: null, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
 const esAdmin = () => S.perfil?.rol === 'admin';
 const esMant = () => !!S.yo && S.yo.uid === S.mantId;   // Mantenimiento: soporte NEXORA, la primera cuenta creada
 
@@ -468,6 +476,7 @@ function escuchar() {
     oye(collection(db, 'recetas'), s => { S.recetas = Object.fromEntries(s.docs.map(d => [d.id, { id: d.id, ...d.data() }])); }, 'recetas');
     oye(collection(db, 'compras'), s => { S.compras = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'compras');
     oye(collection(db, 'usuarios'), s => { S.usuarios = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'usuarios');
+    S.subs.push(onSnapshot(collection(db, 'publicaciones'), s => { S.pubs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); pintar(); }, e => { console.warn('publicaciones', e.code || e); S.pubs = []; }));
     S.subs.push(onSnapshot(collection(db, 'links'), s => { S.links = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creado?.toMillis?.() ?? 9e15) - (a.creado?.toMillis?.() ?? 9e15)); pintar(); }, e => { console.warn('links', e.code || e); S.links = []; }));
   }
 }
@@ -485,6 +494,7 @@ function pintar(sube) {
   abiertos.forEach(([k, o]) => { const d = document.querySelector(`#panel details[data-k="${k}"]`); if (d) d.open = o; });
   if (id) { const n = $('#' + id); if (n) { if (escrito !== null && n.value !== escrito) n.value = escrito; n.focus({ preventScroll: true }); if (sel) try { n.setSelectionRange(...sel); } catch {} } }
   if (sube) scrollTo(0, 0);
+  if (S.tab === 'Redes') miniaturas();
 }
 
 /* ---------- links de la tienda por publicación ---------- */
@@ -493,6 +503,92 @@ const linkUrl = l => { const d = l.destino || ''; return `${TIENDA}?de=${encodeU
 const destinoTxt = d => !d ? 'Toda la tienda' : d === 'c:dual' ? 'Colección Dual' : d === 'c:ocaso' ? 'Colección Ocaso' : d.startsWith('p:') ? (prod(d.slice(2))?.nombre || 'Un producto que ya no está') : d;
 const nombreLink = ref => S.links.find(l => l.id === ref)?.nombre || ref;
 const slugLink = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'link';
+
+/* ---------- publicaciones para Instagram: la app arma la imagen y el texto ---------- */
+const FOTO_LOOK = new Set(['rr', 'cz', 'lv', 'nf', 'yr', 'ya', 'am']);
+const FRASES = ['El bikini se compra, el viaje se manifiesta.', 'Hecho para veranos sin fin.', 'Lo delicado y lo audaz en el mismo look.', 'Dos tonos, una esencia.'];
+const FOTOS_ESTILO = [['hero', 'Perchero de la colección Dual'], ['ocaso', 'Colección Ocaso'], ['am', 'Dual azul y morado'], ['rr', 'Dual rosa y rojo'], ['nf', 'Dual naranja y fucsia'], ['yr', 'Dual amarillo y rosa']];
+const PUB_TIPOS = [['producto', 'Una prenda'], ['look', 'Look completo (set y Body Oil)'], ['oil', 'Bronzing Body Oil'], ['estilo', 'Estilo (frase y foto)']];
+const PUB_EST = { poraprobar: ['porpagar', 'Por aprobar'], aprobada: ['pagado', 'Aprobada'], programada: ['entregado', 'Programada'] };
+const corto = n => String(n || '').replace(/^Set Dual |^Ocaso |^Salida /i, '');
+function datosPub(x) {
+  const pr = prod(x.producto), oil = prod('oil');
+  if (x.tipo === 'estilo') return { fondo: '#FF9FCB', tinta: '#4A0713', frase: FRASES[x.frase || 0] || FRASES[0], foto: x.foto || 'hero' };
+  if (x.tipo === 'oil') return { fondo: '#FFC9A8', tinta: '#4A0713', foto: 'oil', titulo: 'Bronzing Body Oil', sub: 'Coco · Zanahoria · Vitamina E · 237 ml', precio: oil?.precio || 0, antes: oil?.antes || 0 };
+  if (!pr) return { fondo: '#FBF5EF', tinta: '#4A0713', foto: 'hero', titulo: 'Sun Glow', sub: 'Talla única', precio: 0 };
+  const ocaso = pr.tipo === 'ocaso';
+  if (x.tipo === 'look') return { fondo: '#FBF5EF', tinta: '#4A0713', foto: FOTO_LOOK.has(pr.id) ? pr.id : pr.foto, inset: 'oil', titulo: 'Look ' + corto(pr.nombre), sub: 'Set Dual con su salida y Body Oil', precio: (pr.precio || 0) + (oil?.precio || 0) };
+  return { fondo: '#FBF5EF', tinta: '#4A0713', foto: ocaso ? 'ocaso' : FOTO_LOOK.has(pr.id) ? pr.id : pr.foto, inset: ocaso ? pr.foto : '', titulo: ocaso ? pr.nombre : pr.nombre,
+    sub: pr.set ? 'Set de 3 piezas: bikini y salida a escoger' : ocaso ? 'Colección Ocaso · Talla única' : 'Talla única', precio: pr.precio || 0, antes: pr.antes || 0 };
+}
+function tituloPub(x) { const d = datosPub(x); return x.tipo === 'estilo' ? 'Estilo: ' + d.frase : d.titulo; }
+function textoPub(x) {
+  const d = datosPub(x), pr = prod(x.producto), tags = '\n\n#SunGlow #VestidosDeBaño #Swimwear #Bikini #TallaÚnica';
+  if (x.tipo === 'estilo') return `${d.frase}\n\nArma tu match: set Dual con la salida del mismo tono y Bronzing Body Oil. Pídelo en el link de la biografía. ☀️${tags}`;
+  if (x.tipo === 'oil') return `Bronzing Body Oil: aceite bronceador en spray con coco, zanahoria y vitamina E, para una piel dorada y con brillo. 237 ml.\n\n${pesos(d.precio)}\n\nPídelo en el link de la biografía o escríbenos por mensaje. 🌴\n\n#SunGlow #BodyOil #Bronceado #Verano`;
+  if (x.tipo === 'look') return `Look ${corto(pr?.nombre).toLowerCase()}: set Dual de 3 piezas con su salida y Bronzing Body Oil.\n\nTodo por ${pesos(d.precio)}. Talla única.\n\nPídelo en el link de la biografía. 🌅${tags}`;
+  if (pr?.tipo === 'ocaso') return `${pr.nombre}, de nuestra primera colección.\n\n${d.antes > d.precio ? `Antes ${pesos(d.antes)}, ahora ${pesos(d.precio)}: ${Math.round((1 - d.precio / d.antes) * 100)}% de descuento hasta agotar existencias.` : pesos(d.precio)} Talla única.\n\nPídelo en el link de la biografía. 🌅${tags}`;
+  return `${pr?.nombre || 'Sun Glow'}: ${pr?.set ? 'bikini de dos tonos y salida de baño del color que escojas. Set de 3 piezas' : 'talla única'}.\n\n${pesos(d.precio)}\n\nPídelo en el link de la biografía o escríbenos por mensaje. 🌅${tags}`;
+}
+const IMGS = new Map(), cargarImg = n => { if (!IMGS.has(n)) IMGS.set(n, new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = `fotos/${n}.jpg`; })); return IMGS.get(n); };
+function cubrir(c, img, x, y, w, h, r, py = .4) {
+  const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k, sx = (img.width - sw) / 2, sy = (img.height - sh) * py;
+  c.save(); c.beginPath(); c.roundRect(x, y, w, h, r); c.clip(); c.drawImage(img, sx, sy, sw, sh, x, y, w, h); c.restore();
+}
+function partirTexto(c, t, ancho) { const out = []; let l = ''; t.split(' ').forEach(w => { const n = l ? l + ' ' + w : w; if (c.measureText(n).width > ancho && l) { out.push(l); l = w; } else l = n; }); if (l) out.push(l); return out; }
+const MINI = new Map();
+async function imagenPub(x, tam = 1080) {
+  const d = datosPub(x), clave = JSON.stringify([d, tam]); if (MINI.has(clave)) return MINI.get(clave);
+  await Promise.all(['400 64px Newsreader', '600 30px "Hanken Grotesk"', '700 52px "Hanken Grotesk"'].map(f => document.fonts.load(f).catch(() => {})));
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = tam; cv.height = Math.round(tam * H / W); const c = cv.getContext('2d'); c.scale(tam / W, tam / W);
+  c.fillStyle = d.fondo; c.fillRect(0, 0, W, H); c.fillStyle = d.tinta; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.font = '600 26px "Hanken Grotesk", Arial'; c.letterSpacing = '10px'; c.fillText('SUN GLOW', W / 2 + 5, 72); c.letterSpacing = '0px';
+  const foto = await cargarImg(d.foto).catch(() => null);
+  if (d.frase) {
+    c.font = '400 76px Newsreader, Georgia, serif'; const ls = partirTexto(c, d.frase, 860); ls.forEach((l, i) => c.fillText(l, W / 2, 190 + i * 84));
+    const top = 190 + ls.length * 84 + 10; if (foto) cubrir(c, foto, 210, top, 660, H - top - 70, 36);
+  } else {
+    if (foto) cubrir(c, foto, 190, 110, 700, 900, 36, d.foto === 'oil' ? .5 : .35);
+    if (d.inset) { const ins = await cargarImg(d.inset).catch(() => null); if (ins) { c.save(); c.beginPath(); c.arc(300, 900, 118, 0, 7); c.fillStyle = d.fondo; c.fill(); c.beginPath(); c.arc(300, 900, 106, 0, 7); c.clip(); const k = 212 / Math.min(ins.width, ins.height); c.drawImage(ins, 300 - ins.width * k / 2, 900 - ins.height * k / 2 + 30, ins.width * k, ins.height * k); c.restore(); } }
+    if (d.antes > d.precio) { c.beginPath(); c.arc(840, 170, 96, 0, 7); c.fillStyle = '#CF1030'; c.fill(); c.fillStyle = '#fff'; c.font = '700 54px "Hanken Grotesk", Arial'; c.fillText(`−${Math.round((1 - d.precio / d.antes) * 100)}%`, 840, 186); c.font = '600 19px "Hanken Grotesk", Arial'; c.fillText('HASTA AGOTAR', 840, 218); }
+    c.fillStyle = d.tinta; c.font = '400 62px Newsreader, Georgia, serif'; const ts = partirTexto(c, d.titulo, 900).slice(0, 2); ts.forEach((l, i) => c.fillText(l, W / 2, 1090 + i * 64));
+    let y = 1090 + ts.length * 64; c.font = '400 30px "Hanken Grotesk", Arial'; c.globalAlpha = .82; c.fillText(d.sub, W / 2, y + 4); c.globalAlpha = 1;
+    if (d.precio) { c.font = '700 54px "Hanken Grotesk", Arial'; const pt = pesos(d.precio);
+      if (d.antes > d.precio) { c.font = '400 34px "Hanken Grotesk", Arial'; const at = pesos(d.antes), aw = c.measureText(at).width; c.font = '700 54px "Hanken Grotesk", Arial'; const pw = c.measureText(pt).width, x0 = W / 2 - (aw + 24 + pw) / 2;
+        c.textAlign = 'left'; c.font = '400 34px "Hanken Grotesk", Arial'; c.globalAlpha = .7; c.fillText(at, x0, y + 82); c.fillRect(x0, y + 70, aw, 3); c.globalAlpha = 1; c.font = '700 54px "Hanken Grotesk", Arial'; c.fillText(pt, x0 + aw + 24, y + 86); c.textAlign = 'center'; }
+      else c.fillText(pt, W / 2, y + 86); }
+  }
+  const url = cv.toDataURL('image/jpeg', tam >= 1080 ? .92 : .8); MINI.set(clave, url); return url;
+}
+async function miniaturas() {
+  for (const im of document.querySelectorAll('#panel img[data-pubimg]')) { if (im.dataset.ok) continue; const x = S.pubs.find(p => p.id === im.dataset.pubimg); if (!x) continue; im.dataset.ok = 1; try { im.src = await imagenPub(x, 360); } catch (e) { console.warn(e); } }
+}
+const diaSemana = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+async function crearPub(x) {
+  const titulo = tituloPub(x), dest = x.tipo === 'estilo' ? '' : x.tipo === 'oil' ? 'p:oil' : 'p:' + x.producto;
+  const lid = `pub-${x.fecha.slice(5).replace('-', '')}-${slugLink(titulo).slice(0, 14)}-${Math.random().toString(36).slice(2, 5)}`;
+  const b = writeBatch(db), r = doc(collection(db, 'publicaciones'));
+  b.set(doc(db, 'links', lid), { nombre: `${titulo.slice(0, 28)} (${x.fecha.slice(8)}/${x.fecha.slice(5, 7)})`, destino: dest, creado: serverTimestamp(), por: S.perfil.nombre });
+  b.set(r, { fecha: x.fecha, hora: x.hora || '19:00', tipo: x.tipo, producto: x.producto || '', frase: x.frase || 0, foto: x.foto || '', titulo, texto: textoPub(x), estado: 'poraprobar', link: lid, creado: serverTimestamp(), por: S.perfil.nombre });
+  return b;
+}
+async function armarMes() {
+  const hoy = hoyISO(), dow = new Date(hoy + 'T12:00:00Z').getUTCDay(), martes = sumaDias(hoy, ((2 - dow + 7) % 7) || 7);
+  const vende = p => p.activo && p.precio > 0, orden = (a, b) => (b.stock || 0) - (a.stock || 0);
+  const duales = S.productos.filter(p => p.set && vende(p)).sort(orden), ocaso = S.productos.filter(p => p.tipo === 'ocaso' && vende(p)).sort(orden), oil = vende(prod('oil') || {});
+  if (!duales.length) return aviso('Primero tiene que haber sets con precio en Inventario');
+  const plan = [];
+  for (let w = 0; w < 4; w++) {
+    const ma = sumaDias(martes, w * 7), ju = sumaDias(ma, 2), dom = sumaDias(ma, 5);
+    plan.push(w % 2 === 1 && ocaso.length ? { fecha: ma, tipo: 'producto', producto: ocaso[(w - 1) / 2 % ocaso.length].id } : { fecha: ma, tipo: 'producto', producto: duales[Math.floor(w / 2) % duales.length].id });
+    plan.push(oil && w % 2 === 0 ? { fecha: ju, tipo: 'oil' } : { fecha: ju, tipo: 'look', producto: duales[(w + 1) % duales.length].id });
+    plan.push({ fecha: dom, tipo: 'estilo', frase: w % FRASES.length, foto: FOTOS_ESTILO[w % FOTOS_ESTILO.length][0] });
+  }
+  const ya = new Set(S.pubs.map(p => p.fecha)), nuevas = plan.filter(x => !ya.has(x.fecha));
+  if (!nuevas.length) return aviso('Esas fechas ya tienen publicación');
+  for (const x of nuevas) await (await crearPub(x)).commit();
+  aviso(`${nuevas.length} publicaciones listas para aprobar`);
+}
 
 /* ---------- pedidos que llegan de la tienda en línea ---------- */
 const codWeb = w => 'W-' + w.id.slice(0, 5).toUpperCase();
@@ -641,7 +737,15 @@ Redes() {
   const sel = S.f['lk-d'] ?? '';
   const est = l => { const ped = S.pedidos.filter(p => p.ref === l.id && p.estado !== 'cancelado'), v = ped.filter(p => VENDIDO.includes(p.estado)).reduce((t, p) => t + totalReal(p), 0), pend = S.web.filter(w => w.ref === l.id).length; return { n: ped.length, v, pend }; };
   const todos = S.links.map(l => ({ l, ...est(l) })), tn = todos.reduce((t, x) => t + x.n, 0), tv = todos.reduce((t, x) => t + x.v, 0);
-  return `<h2>Redes</h2><p>Cada publicación o historia lleva su propio link a la tienda. Así se ve cuántos pedidos trajo cada una.</p>
+  const hoy = hoyISO(), vienen = S.pubs.filter(x => x.fecha >= hoy), pasadas = S.pubs.filter(x => x.fecha < hoy).reverse().slice(0, 12);
+  const tarjetaPub = x => { const [c, t] = PUB_EST[x.estado] || PUB_EST.poraprobar; return `<button type="button" class="pub" data-pub="${x.id}"><img data-pubimg="${x.id}" alt="Imagen de ${esc(x.titulo)}" width="180" height="225"><span class="q">${esc(diaSemana(x.fecha))}, ${esc(x.hora)}</span><b>${esc(x.titulo)}</b><span class="est ${c}">${t}</span></button>`; };
+  return `<h2>Redes</h2>
+  <section class="lista" aria-labelledby="t-pubs"><h3 id="t-pubs">Publicaciones</h3>
+  <p>Cada publicación sale lista: la imagen y el texto. Apruébala, descárgala y prográmala gratis en Meta Business Suite.</p>
+  <div class="acc"><button type="button" class="b c" id="armar-mes">Armar el próximo mes</button><button type="button" class="b c s" id="nueva-pub">Nueva publicación</button></div>
+  ${vienen.length ? `<div class="pubs">${vienen.map(tarjetaPub).join('')}</div>` : '<p class="vacio">No hay publicaciones por venir. Arma el próximo mes: 3 por semana (martes una prenda, jueves Body Oil o un look, domingo estilo).</p>'}
+  ${pasadas.length ? `<details data-k="pubs-viejas"><summary>Publicaciones pasadas (${pasadas.length})</summary><div class="pubs">${pasadas.map(tarjetaPub).join('')}</div></details>` : ''}</section>
+  <h3>Links a la tienda</h3><p>Cada publicación o historia lleva su propio link a la tienda. Así se ve cuántos pedidos trajo cada una.</p>
   <form class="caja" id="f-link" novalidate><h3>Crear un link</h3>
   <label for="lk-n">¿Para qué publicación es?<span class="q">Por ejemplo: Historia Dual 3 de enero, o Perfil para el link de la biografía</span><input id="lk-n" maxlength="40" autocomplete="off" value="${val('lk-n')}"></label>
   <label for="lk-d">¿A dónde lleva?<select id="lk-d">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
@@ -822,6 +926,30 @@ function dlgLote(id) {
   <label for="d-lv">Fecha de vencimiento<span class="q">La que trae el envase</span><input id="d-lv" type="date" min="${hoyISO()}"></label>`);
   $('#dlg-ok').textContent = 'Agregar lote';
 }
+function dlgPub(id) {
+  const x = S.pubs.find(p => p.id === id); if (!x) return; const l = S.links.find(k => k.id === x.link), [c, t] = PUB_EST[x.estado] || PUB_EST.poraprobar;
+  abrir('pub', id, `<h2 id="dlg-t">${esc(x.titulo)}</h2><p><span class="est ${c}">${t}</span></p>
+  <img id="pub-img" class="pubgrande" alt="Imagen de la publicación" width="1080" height="1350">
+  <button type="button" class="b c s" id="pub-bajar">Descargar la imagen</button>
+  <div class="dos"><label for="d-pf">Día<input id="d-pf" type="date" value="${x.fecha}"></label><label for="d-ph">Hora<input id="d-ph" type="time" value="${esc(x.hora)}"></label></div>
+  <label for="d-pt">Texto de la publicación<textarea id="d-pt" rows="9" maxlength="2200">${esc(x.texto)}</textarea></label>
+  <div class="acc"><button type="button" class="b c s" id="pub-copiar">Copiar el texto</button><button type="button" class="b c s" id="pub-rehacer">Volver a escribir el texto con los precios de hoy</button></div>
+  ${l ? `<label for="pub-link" class="q">Link para la historia (sticker de enlace)<input id="pub-link" class="url" readonly value="${esc(linkUrl(l))}"></label><button type="button" class="b c s" id="pub-copialink">Copiar el link</button>` : ''}
+  <details class="caja"><summary>Cómo programarla gratis</summary><ol><li>Descarga la imagen y copia el texto.</li><li>Abre Meta Business Suite (en el celular o en business.facebook.com) y toca Crear publicación.</li><li>Escoge la cuenta de Instagram de Sun Glow, sube la imagen y pega el texto.</li><li>En Programar, pon el ${esc(diaSemana(x.fecha))} a las ${esc(x.hora)} y confirma.</li><li>Vuelve aquí y toca Ya la programé.</li></ol></details>
+  <div class="acc">${x.estado === 'poraprobar' ? '<button type="button" class="b c" id="pub-aprobar">Aprobar</button>' : ''}${x.estado === 'aprobada' ? '<button type="button" class="b c" id="pub-programada">Ya la programé</button>' : ''}<button type="button" class="b c s peligro" id="pub-borrar">Borrar</button></div>`);
+  $('#dlg-ok').textContent = 'Guardar cambios';
+  imagenPub(x).then(u => { const i = $('#pub-img'); if (i && D.id === id) i.src = u; });
+}
+function dlgNuevaPub() {
+  const ps = S.productos.filter(p => p.activo && p.precio > 0 && (p.set || p.tipo === 'ocaso' || !['salida', 'oil'].includes(p.tipo)));
+  abrir('nuevapub', null, `<h2 id="dlg-t">Nueva publicación</h2>
+  <label for="d-nt">¿Qué se publica?<select id="d-nt">${PUB_TIPOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+  <label for="d-np" id="l-np">Prenda<select id="d-np">${ps.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></label>
+  <label for="d-nfr" id="l-nfr" hidden>Frase<select id="d-nfr">${FRASES.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join('')}</select></label>
+  <label for="d-nfo" id="l-nfo" hidden>Foto<select id="d-nfo">${FOTOS_ESTILO.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>
+  <div class="dos"><label for="d-nf">Día<input id="d-nf" type="date" min="${hoyISO()}" value="${sumaDias(hoyISO(), 1)}"></label><label for="d-nh">Hora<input id="d-nh" type="time" value="19:00"></label></div>`);
+  $('#dlg-ok').textContent = 'Crear publicación';
+}
 function dlgCancelar(id) {
   const p = S.pedidos.find(x => x.id === id); if (!p) return;
   abrir('cancelar', id, `<h2 id="dlg-t">¿Cancelar el pedido ${p.num}?</h2><p>Los productos vuelven al inventario.${p.pagado > 0 ? ` La clienta ya pagó ${pesos(p.pagado)}: acuerda con ella la devolución.` : ''}</p>`);
@@ -886,6 +1014,19 @@ async function guardarDlg() {
       if (!a) return aviso('Escoge qué se lleva la clienta');
       $('#dlg-ok').disabled = true; await guardarCambio(ui, aId, aSal, m); S.np.metodo = m;
       cerrar(); return aviso('Cambio guardado. El inventario ya está al día');
+    }
+    if (D.tipo === 'pub') {
+      const f = g('d-pf').value, h = g('d-ph').value, t = g('d-pt').value.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return mal('d-pf', 'Escoge el día'); if (!/^\d{2}:\d{2}$/.test(h)) return mal('d-ph', 'Escoge la hora'); if (t.length < 5) return mal('d-pt', 'Escribe el texto');
+      await updateDoc(doc(db, 'publicaciones', D.id), { fecha: f, hora: h, texto: t }); cerrar(); return aviso('Publicación guardada');
+    }
+    if (D.tipo === 'nuevapub') {
+      const tipo = g('d-nt').value, f = g('d-nf').value, h = g('d-nh').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return mal('d-nf', 'Escoge el día'); if (!/^\d{2}:\d{2}$/.test(h)) return mal('d-nh', 'Escoge la hora');
+      const x = { fecha: f, hora: h, tipo, producto: ['producto', 'look'].includes(tipo) ? g('d-np').value : '', frase: tipo === 'estilo' ? +g('d-nfr').value : 0, foto: tipo === 'estilo' ? g('d-nfo').value : '' };
+      if (['producto', 'look'].includes(tipo) && !prod(x.producto)) return mal('d-np', 'Escoge la prenda');
+      if (tipo === 'look' && !prod(x.producto)?.set) return mal('d-np', 'El look es con un set Dual');
+      await (await crearPub(x)).commit(); cerrar(); return aviso('Publicación creada. Revísala y apruébala');
     }
     if (D.tipo === 'lote') {
       const c = num(g('d-lc').value), v = g('d-lv').value;
@@ -964,6 +1105,7 @@ document.addEventListener('change', e => { const t = e.target;
   if (t.id === 'np-can') S.np.canal = t.value; if (t.id === 'np-met') S.np.metodo = t.value;
   if (t.dataset.stin) { const p = prod(t.dataset.stin), v = num(t.value); if (p && v !== p.stock) ajustarStock(p.id, v); }
   if (t.dataset.lote) { const [id, i] = t.dataset.lote.split('|'), p = prod(id), v = num(t.value); if (p && v !== lotesDe(p)[+i]?.c) ajustarLote(id, +i, v); }
+  if (t.id === 'd-nt') { const v = t.value; $('#l-np').hidden = !['producto', 'look'].includes(v); $('#l-nfr').hidden = $('#l-nfo').hidden = v !== 'estilo'; }
   if (t.id === 'd-de') ponerCambio(true); if (t.id === 'd-ca') ponerCambio(false);
   if (t.id === 'plazo') { const v = num(t.value); if (!(Number.isInteger(v) && v >= 1 && v <= 60)) { t.blur(); aviso('Escribe un plazo de 1 a 60 días'); return pintar(); }
     updateDoc(doc(db, 'config', 'negocio'), { plazo: v }).then(() => aviso(`Plazo para separar: ${v} días`)).catch(err => aviso(errorTexto(err))); }
@@ -1001,6 +1143,18 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   if (d.menos) { const l = [...S.carrito].reverse().find(x => x.id === d.menos && x.q > 0); if (l) l.q--; S.carrito = S.carrito.filter(x => x.q > 0); if (!S.carrito.length) S.desdeWeb = null; return pintar(); }
   if (d.webPasar) return pasarWeb(d.webPasar);
   if (d.cambio) return dlgCambio(d.cambio);
+  if (d.pub) return dlgPub(d.pub);
+  if (b.id === 'nueva-pub') return dlgNuevaPub();
+  if (b.id === 'armar-mes') { b.disabled = true; return armarMes().catch(e => aviso(errorTexto(e))).finally(() => { b.disabled = false; }); }
+  if (b.id === 'pub-bajar') { const x = S.pubs.find(p => p.id === D.id); if (!x) return; return imagenPub(x).then(u => { const a = document.createElement('a'); a.href = u; a.download = `sunglow-${x.fecha}-${slugLink(x.titulo)}.jpg`; document.body.append(a); a.click(); a.remove(); aviso('Imagen descargada'); }); }
+  if (b.id === 'pub-copiar' || b.id === 'pub-copialink') { const v = b.id === 'pub-copiar' ? $('#d-pt').value : $('#pub-link').value;
+    return (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => aviso(b.id === 'pub-copiar' ? 'Texto copiado' : 'Link copiado'), () => { (b.id === 'pub-copiar' ? $('#d-pt') : $('#pub-link')).select(); aviso('Copia lo que quedó seleccionado'); }); }
+  if (b.id === 'pub-rehacer') { const x = S.pubs.find(p => p.id === D.id); if (x) { $('#d-pt').value = textoPub(x); aviso('Texto nuevo listo. Toca Guardar cambios para quedarte con él'); } return; }
+  if (b.id === 'pub-aprobar' || b.id === 'pub-programada') { const id = D.id, est = b.id === 'pub-aprobar' ? 'aprobada' : 'programada'; cerrar();
+    return updateDoc(doc(db, 'publicaciones', id), { estado: est, [est === 'aprobada' ? 'aprobo' : 'programo']: S.perfil.nombre }).then(() => aviso(est === 'aprobada' ? 'Aprobada. Ahora descárgala y prográmala' : 'Lista: quedó como programada')).catch(e => aviso(errorTexto(e))); }
+  if (b.id === 'pub-borrar') { const id = D.id, x = S.pubs.find(p => p.id === id); cerrar(); if (!x) return;
+    const bt = writeBatch(db); bt.delete(doc(db, 'publicaciones', id)); if (x.link && !S.pedidos.some(p => p.ref === x.link) && !S.web.some(w => w.ref === x.link)) bt.delete(doc(db, 'links', x.link));
+    return bt.commit().then(() => aviso('Publicación borrada')).catch(e => aviso(errorTexto(e))); }
   if (d.copiar) { const l = S.links.find(x => x.id === d.copiar); if (!l) return; const u = linkUrl(l);
     return (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => aviso('Link copiado. Pégalo en la publicación o en la historia'), () => { const i = $('#lk-u-' + l.id); i?.select(); aviso('Copia el link que quedó seleccionado'); }); }
   if (d.nuevolote) return dlgLote(d.nuevolote);

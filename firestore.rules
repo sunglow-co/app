@@ -134,6 +134,11 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
+    // Publicaciones para Instagram (calendario, textos y aprobación): solo el administrador.
+    match /publicaciones/{id} {
+      allow read, write: if esAdmin();
+    }
+
     // Pedidos. El número es el del contador y no se repite.
     // Una vez creado, los productos, el total y quién lo tomó no cambian.
     match /pedidos/{id} {

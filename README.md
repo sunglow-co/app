@@ -30,6 +30,13 @@ App interna de Sun Glow para vender, llevar el inventario y anotar compras y cos
 - **Cambios:** en un pedido pagado, enviado o entregado, **Hacer un cambio**: la clienta devuelve una prenda y se lleva otra (con su salida si es un set). El inventario se ajusta solo y la diferencia de precio queda anotada y suma o resta en lo vendido y la ganancia.
 - **Body Oil por lotes:** en Inventario se agregan lotes con su fecha de vencimiento. Al vender se saca primero lo que vence antes y nunca lo vencido. Hoy avisa lo que vence en los próximos 60 días y lo vencido; un lote se saca escribiendo 0.
 
+## Redes (solo el administrador)
+
+- **Publicaciones:** "Armar el próximo mes" deja 12 publicaciones (martes una prenda, jueves Body Oil o un look, domingo estilo). La app arma la imagen (1080 × 1350) con la foto, el nombre y el precio de ese momento, y escribe el texto.
+- Cada publicación se abre para editar el texto, el día y la hora, descargar la imagen, copiar el texto y el link para la historia, aprobarla y marcarla como programada.
+- Se programa gratis en Meta Business Suite: Crear publicación, Instagram de Sun Glow, imagen y texto, Programar.
+- **Links:** cada publicación trae su link a la tienda; también se crean links sueltos (por ejemplo, el de la biografía). Redes muestra cuántos pedidos y cuánta venta trajo cada link.
+
 ## Tienda en línea
 
 - La tienda está en `tienda/` y se abre en https://sunglow-co.github.io/app/tienda/
