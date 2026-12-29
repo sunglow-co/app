@@ -74,16 +74,18 @@ service cloud.firestore {
     }
 
     // Productos. La tienda en línea los ve sin sesión (nombre, precio, foto y unidades;
-    // los costos están aparte, en recetas). Quien vende solo puede cambiar la cantidad,
-    // nunca a menos de cero.
+    // los costos están aparte, en recetas). Quien vende solo puede cambiar la cantidad
+    // (nunca a menos de cero) y los lotes con fecha de vencimiento del Body Oil.
     match /productos/{id} {
       allow read: if true;
       allow create, delete: if esAdmin();
       allow update: if esAdmin()
         || (activo()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'lotes'])
             && request.resource.data.stock is int
-            && request.resource.data.stock >= 0);
+            && request.resource.data.stock >= 0
+            && (!('lotes' in request.resource.data)
+                || (request.resource.data.lotes is list && request.resource.data.lotes.size() <= 40)));
     }
 
     // Costos y compras: solo el administrador.

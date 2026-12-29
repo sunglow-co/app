@@ -24,6 +24,12 @@ App interna de Sun Glow para vender, llevar el inventario y anotar compras y cos
 4. En **Inventario**, poner los precios de venta que faltan y contar las unidades.
 5. En **Usuarios**, crear el administrador del cliente y el usuario de cada persona que vende.
 
+## Apartados, cambios y lotes
+
+- **Plazo de los separados:** un pedido sin pago completo guarda las prendas durante el plazo que se pone en Compras (8 días si no se cambia). Al vencerse, Hoy avisa y el pedido sale de primero en Por atender, para cobrar o cancelar y liberar las prendas.
+- **Cambios:** en un pedido pagado, enviado o entregado, **Hacer un cambio**: la clienta devuelve una prenda y se lleva otra (con su salida si es un set). El inventario se ajusta solo y la diferencia de precio queda anotada y suma o resta en lo vendido y la ganancia.
+- **Body Oil por lotes:** en Inventario se agregan lotes con su fecha de vencimiento. Al vender se saca primero lo que vence antes y nunca lo vencido. Hoy avisa lo que vence en los próximos 60 días y lo vencido; un lote se saca escribiendo 0.
+
 ## Tienda en línea
 
 - La tienda está en `tienda/` y se abre en https://sunglow-co.github.io/app/tienda/

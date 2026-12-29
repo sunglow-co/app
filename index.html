@@ -101,6 +101,13 @@ dialog::backdrop{background:rgba(43,10,15,.45)}
 #aviso.ver{opacity:1}
 @media(max-width:560px){.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}}
 
+/* plazos, cambios y lotes */
+.alerta{color:var(--rojo);font-weight:600}
+.caja.mal{border:2px solid var(--rojo);display:grid;gap:4px}
+.lotes{display:grid;gap:8px;margin-top:6px}
+.lote{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:400}.lote input{width:90px;text-align:center;flex:none}
+.lote.vencido span{color:var(--rojo);font-weight:600}
+
 /* pedidos de la página */
 .punto{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:4px;border-radius:11px;background:var(--rojo);color:#fff;font-size:13px;font-weight:700}
 .webaviso{text-align:left;border:2px solid var(--rosa);gap:4px;width:100%}button.webaviso{cursor:pointer}
@@ -221,7 +228,7 @@ const PRODUCTOS0 = [
 ].map((p, i) => ({ ...p, stock: 0, orden: i + 1, activo: true }));
 
 /* ---------- estado ---------- */
-const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30 },
+const S = { yo: null, perfil: null, productos: [], pedidos: [], recetas: {}, compras: [], usuarios: [], negocio: { comision: 30, abono: 30, plazo: 8 },
   lic: undefined, soporte: false, web: [], desdeWeb: null, tab: 'Hoy', carrito: [], np: { pago: 'todo', canal: 'WhatsApp', metodo: 'Nequi' }, filtro: 'atender', busca: '', f: {}, subs: [], creando: false, listo: {} };
 const esAdmin = () => S.perfil?.rol === 'admin';
 const esMant = () => !!S.yo && S.yo.uid === S.mantId;   // Mantenimiento: soporte NEXORA, la primera cuenta creada
@@ -322,6 +329,39 @@ const nombreLinea = l => l.sal ? `${prod(l.id).nombre} con ${prod(l.sal).nombre.
 const sumarLinea = (id, sal) => { const l = S.carrito.find(x => x.id === id && (x.sal || '') === (sal || '')); if (l) l.q++; else S.carrito.push({ id, sal: sal || '', q: 1 }); };
 const necesita = items => { const m = new Map(); items.forEach(x => { m.set(x.id, (m.get(x.id) || 0) + x.q); if (x.salida) m.set(x.salida, (m.get(x.salida) || 0) + x.q); }); return m; };
 const saldo = p => p.total - (p.pagado || 0);
+/* plazo de los pedidos separados (sin pago o con abono): tienen las prendas guardadas */
+const sumaDias = (f, n) => { const [y, m, d] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const PLAZO = () => Math.max(1, Math.min(60, Math.round(S.negocio.plazo || 8)));
+const enReserva = p => ['porpagar', 'apartado'].includes(p.estado);
+const venceRes = p => sumaDias(p.fecha, PLAZO());
+const resVencida = p => enReserva(p) && venceRes(p) < hoyISO();
+/* cambios: una prenda entra y otra sale; los productos y el total del pedido no se tocan, el cambio queda anotado aparte */
+function unidadesActuales(p) {
+  const u = []; (p.items || []).forEach(x => { for (let i = 0; i < x.q; i++) u.push({ id: x.id, salida: x.salida || '', nombre: x.nombre, precio: x.precio }); });
+  (p.cambios || []).forEach(c => { if (u[c.u]) u[c.u] = { ...c.a }; });
+  return u;
+}
+const totalReal = p => p.total + (p.cambios || []).reduce((s, c) => s + (c.dif || 0), 0);
+/* lotes con fecha de vencimiento (Body Oil): se vende primero lo que vence antes y nunca lo vencido */
+const usaLote = p => !!p && (p.tipo === 'oil' || Array.isArray(p.lotes));
+const ordenLote = (a, b) => (a.v || '9999') < (b.v || '9999') ? -1 : (a.v || '9999') > (b.v || '9999') ? 1 : 0;
+const juntar = l => { const m = new Map(); l.forEach(x => m.set(x.v, (m.get(x.v) || 0) + x.c)); return [...m].map(([v, c]) => ({ v, c })).filter(x => x.c > 0); };
+function lotesDe(p) {
+  const st = Math.max(0, Math.round(p.stock || 0));
+  let l = juntar((Array.isArray(p.lotes) ? p.lotes : []).filter(x => x && x.c > 0).map(x => ({ v: /^\d{4}-\d{2}-\d{2}$/.test(x.v || '') ? x.v : '', c: Math.round(x.c) })));
+  let suma = l.reduce((s, x) => s + x.c, 0);
+  if (st > suma) { l.push({ v: '', c: st - suma }); l = juntar(l); suma = st; }
+  l.sort(ordenLote);
+  for (let i = l.length - 1; i >= 0 && suma > st; i--) { const q = Math.min(l[i].c, suma - st); l[i].c -= q; suma -= q; }
+  return l.filter(x => x.c > 0);
+}
+function sacarLotes(lotes, q, hoy) {
+  const l = lotes.map(x => ({ ...x })), sac = []; let falta = q;
+  for (const x of l.filter(x => !x.v || x.v >= hoy).sort(ordenLote)) { if (!falta) break; const t = Math.min(x.c, falta); x.c -= t; falta -= t; sac.push({ v: x.v, c: t }); }
+  return falta ? null : { lotes: juntar(l).sort(ordenLote), sacados: juntar(sac) };
+}
+const meterLotes = (lotes, sac) => juntar([...lotes, ...sac]).sort(ordenLote);
+const vencidas = p => usaLote(p) ? lotesDe(p).filter(x => x.v && x.v < hoyISO()).reduce((s, x) => s + x.c, 0) : 0;
 const VENDIDO = ['pagado', 'enviado', 'entregado'];
 const ESTADO = { porpagar: 'Falta el pago', apartado: 'Apartado', pagado: 'Por despachar', enviado: 'Enviado', entregado: 'Entregado', cancelado: 'Cancelado' };
 const CANALES = ['WhatsApp', 'Instagram', 'Página web', 'En persona', 'Otro'];
@@ -418,7 +458,7 @@ function escuchar() {
   const oye = (ref, fn, clave) => S.subs.push(onSnapshot(ref, s => { fn(s); S.listo[clave] = true; pintar(); }, e => { console.error(clave, e); aviso('No se pudieron leer los datos: ' + errorTexto(e)); }));
   oye(collection(db, 'productos'), s => { S.productos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden || 999) - (b.orden || 999) || a.nombre.localeCompare(b.nombre)); }, 'productos');
   oye(query(collection(db, 'pedidos'), orderBy('num', 'desc'), limit(500)), s => { S.pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); }, 'pedidos');
-  oye(doc(db, 'config', 'negocio'), s => { if (s.exists()) S.negocio = { comision: 30, abono: 30, ...s.data() }; }, 'negocio');
+  oye(doc(db, 'config', 'negocio'), s => { if (s.exists()) S.negocio = { comision: 30, abono: 30, plazo: 8, ...s.data() }; }, 'negocio');
   // pedidos de la tienda en línea; si todavía no se pueden leer, la app sigue igual sin la bandeja
   S.subs.push(onSnapshot(query(collection(db, 'solicitudes'), where('estado', '==', 'nueva')), s => { S.web = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0)); if (S.desdeWeb && !S.web.some(w => w.id === S.desdeWeb)) S.desdeWeb = null; pintar(); }, e => { console.warn('pedidos de la página', e.code || e); S.web = []; }));
   if (esAdmin()) {
@@ -470,6 +510,7 @@ function tarjetaPedido(p) {
   if (['porpagar', 'apartado'].includes(p.estado)) acc.push(`<button type="button" class="b c" data-pagar="${p.id}">Registrar pago</button>`);
   if (p.estado === 'pagado') acc.push(`<button type="button" class="b c" data-enviar="${p.id}">Marcar enviado</button>`);
   if (p.estado === 'enviado') acc.push(`<button type="button" class="b c" data-entregar="${p.id}">Marcar entregado</button>`);
+  if (VENDIDO.includes(p.estado)) acc.push(`<button type="button" class="b c s" data-cambio="${p.id}">Hacer un cambio</button>`);
   if (['porpagar', 'apartado', 'pagado'].includes(p.estado)) acc.push(`<button type="button" class="b c s" data-cancelar="${p.id}">Cancelar pedido</button>`);
   const c = p.clienta || {};
   return `<article class="ped"><div class="lin"><h3>${esc(c.nombre)}${c.ciudad ? ', ' + esc(c.ciudad) : ''}</h3><span class="est ${p.estado}">${ESTADO[p.estado]}</span></div>
@@ -477,33 +518,39 @@ function tarjetaPedido(p) {
   <div class="lin"><p class="q">Pedido ${p.num}, ${fechaCorta(p.fecha)}, por ${esc(p.canal)}${p.vendedor ? '. Lo tomó ' + esc(p.vendedor) : ''}</p><b class="n">${pesos(p.total)}</b></div>
   ${c.cel ? `<p class="q">Celular ${esc(c.cel)}</p>` : ''}${p.nota ? `<p class="q">${esc(p.nota)}</p>` : ''}
   ${p.estado === 'apartado' ? `<p><b>Abonó ${pesos(p.pagado)}. Falta ${pesos(saldo(p))}</b></p>` : ''}${p.estado === 'porpagar' ? `<p><b>Falta pagar ${pesos(p.total)}</b></p>` : ''}
+  ${enReserva(p) ? (resVencida(p) ? `<p class="alerta">El plazo venció el ${fechaCorta(venceRes(p))}. Cobra lo que falta o cancela el pedido para liberar las prendas.</p>` : `<p class="q">Prendas separadas hasta ${venceRes(p) === hoyISO() ? 'hoy' : 'el ' + fechaCorta(venceRes(p))}</p>`) : ''}
+  ${(p.cambios || []).map(c => `<p class="q">Cambio ${fechaCorta(c.fecha) === 'hoy' ? 'de hoy' : 'del ' + fechaCorta(c.fecha)}: devolvió ${esc(c.de.nombre)} y se llevó ${esc(c.a.nombre)}. ${c.dif > 0 ? `Pagó ${pesos(c.dif)} más` : c.dif < 0 ? `Se le devolvieron ${pesos(-c.dif)}` : 'Sin diferencia de precio'}.</p>`).join('')}
   ${p.estado === 'cancelado' && p.pagado > 0 ? `<p class="q">Había pagado ${pesos(p.pagado)}</p>` : ''}
   ${acc.length ? `<div class="acc">${acc.join('')}</div>` : ''}</article>`;
 }
-const ganancia = l => l.reduce((s, p) => s + p.items.reduce((t, x) => t + (x.precio - costoDe(x.id)) * x.q, 0), 0);
+const ganPedido = p => p.items.reduce((t, x) => t + (x.precio - costoDe(x.id)) * x.q, 0) + (p.cambios || []).reduce((t, c) => t + (c.a.precio - costoDe(c.a.id)) - (c.de.precio - costoDe(c.de.id)), 0);
+const ganancia = l => l.reduce((s, p) => s + ganPedido(p), 0);
 
 const V = {
 Hoy() {
   const hoy = hoyISO(), mes = hoy.slice(0, 7), vivos = S.pedidos.filter(p => p.estado !== 'cancelado');
-  const entro = vivos.reduce((s, p) => s + (p.pagos || []).filter(x => x.fecha === hoy).reduce((t, x) => t + x.v, 0), 0);
+  const entro = vivos.reduce((s, p) => s + (p.pagos || []).filter(x => x.fecha === hoy).reduce((t, x) => t + x.v, 0) + (p.cambios || []).filter(c => c.fecha === hoy).reduce((t, c) => t + (c.dif || 0), 0), 0);
+  const venc = S.pedidos.filter(resVencida), limite = sumaDias(hoy, 60);
+  const porVencer = S.productos.filter(p => p.activo && usaLote(p)).flatMap(p => lotesDe(p).filter(x => x.v && x.v <= limite).map(x => ({ p, ...x })));
   const nHoy = vivos.filter(p => p.fecha === hoy).length, porDesp = S.pedidos.filter(p => p.estado === 'pagado').length;
   const porCobrar = S.pedidos.filter(p => ['porpagar', 'apartado'].includes(p.estado)).reduce((s, p) => s + saldo(p), 0);
-  const at = S.pedidos.filter(p => ['porpagar', 'apartado', 'pagado'].includes(p.estado)).sort((a, b) => a.num - b.num);
+  const at = S.pedidos.filter(p => ['porpagar', 'apartado', 'pagado'].includes(p.estado)).sort((a, b) => resVencida(b) - resVencida(a) || a.num - b.num);
   const reponer = S.productos.filter(p => p.activo && p.stock <= 1), sinPrecio = S.productos.filter(p => p.activo && !(p.precio > 0) && !soloEnSet(p));
   let adm = '';
   if (esAdmin()) {
     const vm = S.pedidos.filter(p => VENDIDO.includes(p.estado) && p.fecha?.startsWith(mes)), g = ganancia(vm), com = Math.round(g * S.negocio.comision / 100);
-    adm = `<div class="kpis"><div class="kpi"><span class="q">Vendido este mes</span><strong class="n">${pesos(vm.reduce((s, p) => s + p.total, 0))}</strong><span class="q">${vm.length} ${vm.length === 1 ? 'pedido pagado' : 'pedidos pagados'}</span></div>
+    adm = `<div class="kpis"><div class="kpi"><span class="q">Vendido este mes</span><strong class="n">${pesos(vm.reduce((s, p) => s + totalReal(p), 0))}</strong><span class="q">${vm.length} ${vm.length === 1 ? 'pedido pagado' : 'pedidos pagados'}</span></div>
     <div class="kpi r"><span class="q">Ganancia del mes</span><strong class="n">${pesos(g)}</strong><span class="q">Precio menos costo. Solo la ve el administrador</span></div>
     <div class="kpi"><span class="q">Comisión del ${S.negocio.comision}%</span><strong class="n">${pesos(com)}</strong><span class="q">Queda ${pesos(g - com)}</span></div></div>`;
   }
-  return `<h2>El día de la tienda</h2>${S.web.length ? `<button type="button" class="caja webaviso" data-tab="Pedidos"><b>${S.web.length === 1 ? 'Llegó 1 pedido' : `Llegaron ${S.web.length} pedidos`} de la página</b><span class="q">Tócalo para revisarlo y pasarlo a pedido</span></button>` : ''}
+  return `<h2>El día de la tienda</h2>${venc.length ? `<div class="caja mal"><b>${venc.length === 1 ? '1 pedido separado tiene' : `${venc.length} pedidos separados tienen`} el plazo vencido</b><span>Están de primeros en Por atender: cobra lo que falta o cancélalos para liberar las prendas.</span></div>` : ''}${porVencer.some(x => x.v < hoy) ? `<div class="caja mal"><b>Hay Body Oil vencido en el inventario</b><span>No se vende. Sácalo del inventario en su lote.</span></div>` : ''}${S.web.length ? `<button type="button" class="caja webaviso" data-tab="Pedidos"><b>${S.web.length === 1 ? 'Llegó 1 pedido' : `Llegaron ${S.web.length} pedidos`} de la página</b><span class="q">Tócalo para revisarlo y pasarlo a pedido</span></button>` : ''}
   <div class="kpis"><div class="kpi"><span class="q">Entró hoy</span><strong class="n">${pesos(entro)}</strong><span class="q">${nHoy} ${nHoy === 1 ? 'pedido nuevo' : 'pedidos nuevos'}</span></div>
   <div class="kpi"><span class="q">Por despachar</span><strong>${porDesp} ${porDesp === 1 ? 'pedido' : 'pedidos'}</strong><span class="q">Con el pago completo</span></div>
   <div class="kpi"><span class="q">Por cobrar</span><strong class="n">${pesos(porCobrar)}</strong><span class="q">De apartados y pedidos sin pagar</span></div></div>
   ${adm}
   ${sinPrecio.length && esAdmin() ? `<p class="caja">Faltan precios de venta: ${sinPrecio.map(p => esc(p.nombre)).join(', ')}. Ponlos en Inventario para poder venderlos.</p>` : ''}
   <div class="lista"><div class="lin"><h3>Por atender</h3><button type="button" class="b c" data-tab="Nuevo pedido">Nuevo pedido</button></div>${at.length ? at.map(tarjetaPedido).join('') : '<p class="vacio">No hay pedidos pendientes.</p>'}</div>
+  ${porVencer.length ? `<div class="lista"><h3>Lotes por vencer</h3><div class="caja">${porVencer.map(x => `<div class="lin"><span>${esc(x.p.nombre)}, ${x.c} ${x.c === 1 ? 'unidad' : 'unidades'}</span><b class="${x.v < hoy ? 'alerta' : ''}">${x.v < hoy ? 'Venció el ' : 'Vence el '}${fechaCorta(x.v)}</b></div>`).join('')}<p class="q">Se vende primero lo que vence antes.</p></div></div>` : ''}
   <div class="lista"><h3>Por reponer</h3><div class="caja">${reponer.length ? reponer.map(p => `<div class="lin"><span>${esc(p.nombre)}</span><b>${p.stock === 1 ? 'Queda 1' : 'Agotado'}</b></div>`).join('') : '<p>Todo tiene más de una unidad.</p>'}</div></div>`;
 },
 'Nuevo pedido'() {
@@ -543,7 +590,9 @@ Inventario() {
   <p>Suma o resta unidades, o escribe la cantidad que contaste. Lo que vende cada pedido se descuenta solo.</p>
   <div class="inv">${S.productos.map(p => `<div class="caja fi${p.activo ? '' : ' ago'}"><span class="foto">${foto(p)}</span><div><h3>${esc(p.nombre)}</h3>
   <p class="q n">${precioTxt(p)}${p.set ? ' · Set con salida' : ''}${p.activo ? '' : ' · Oculto en pedidos'}</p>
-  <div class="paso"><button type="button" data-st="${p.id}|-1" aria-label="Quitar una unidad de ${esc(p.nombre)}" ${p.stock < 1 ? 'disabled' : ''}>−</button><input id="st-${p.id}" data-stin="${p.id}" class="${p.stock < 1 ? 'cero' : p.stock === 1 ? 'uno' : ''}" inputmode="numeric" aria-label="Unidades de ${esc(p.nombre)}" value="${p.stock}"><button type="button" data-st="${p.id}|1" aria-label="Sumar una unidad de ${esc(p.nombre)}">+</button></div>
+  ${usaLote(p) ? `<div class="lotes">${lotesDe(p).map((x, i) => `<label class="lin lote${x.v && x.v < hoyISO() ? ' vencido' : ''}" for="lt-${p.id}-${i}"><span>${x.v ? (x.v < hoyISO() ? 'Venció el ' : 'Vence el ') + fechaLarga(x.v) : 'Sin fecha de vencimiento'}</span><input id="lt-${p.id}-${i}" data-lote="${p.id}|${i}" inputmode="numeric" value="${x.c}" aria-label="Unidades del lote que ${x.v ? 'vence el ' + fechaLarga(x.v) : 'no tiene fecha'}"></label>`).join('') || '<p class="q">Sin unidades.</p>'}
+  <p class="q">Total ${p.stock || 0}. Para sacar un lote, escribe 0.</p><button type="button" class="b c s" data-nuevolote="${p.id}">Agregar lote</button></div>` : `
+  <div class="paso"><button type="button" data-st="${p.id}|-1" aria-label="Quitar una unidad de ${esc(p.nombre)}" ${p.stock < 1 ? 'disabled' : ''}>−</button><input id="st-${p.id}" data-stin="${p.id}" class="${p.stock < 1 ? 'cero' : p.stock === 1 ? 'uno' : ''}" inputmode="numeric" aria-label="Unidades de ${esc(p.nombre)}" value="${p.stock}"><button type="button" data-st="${p.id}|1" aria-label="Sumar una unidad de ${esc(p.nombre)}">+</button></div>`}
   ${esAdmin() ? `<button type="button" class="b c s" data-editp="${p.id}">Editar</button>` : ''}</div></div>`).join('')}</div>`;
 },
 Compras() {
@@ -554,7 +603,8 @@ Compras() {
   return `<h2>Compras y costos</h2><p>Cada compra se anota una vez. El costo de cada producto sale de su lista de costos.</p>
   <div class="kpis"><div class="kpi"><span class="q">Total comprado</span><strong class="n">${pesos(tc)}</strong><span class="q">${fechas.length} ${fechas.length === 1 ? 'fecha' : 'fechas'} de compra</span></div>
   <form class="kpi" id="f-comision" novalidate><label for="comision">Comisión sobre la ganancia<span class="q">Se calcula sola en Hoy</span><input id="comision" inputmode="numeric" value="${S.negocio.comision}" aria-describedby="pc"></label><span class="q" id="pc">Porcentaje, de 0 a 100</span></form>
-  <form class="kpi" id="f-abono" novalidate><label for="abono">Abono sugerido<span class="q">Para apartar un pedido</span><input id="abono" inputmode="numeric" value="${S.negocio.abono}"></label><span class="q">Porcentaje del total</span></form></div>
+  <form class="kpi" id="f-abono" novalidate><label for="abono">Abono sugerido<span class="q">Para apartar un pedido</span><input id="abono" inputmode="numeric" value="${S.negocio.abono}"></label><span class="q">Porcentaje del total</span></form>
+  <form class="kpi" id="f-plazo" novalidate><label for="plazo">Plazo para separar<span class="q">Días que se guardan las prendas sin pago completo</span><input id="plazo" inputmode="numeric" value="${PLAZO()}"></label><span class="q">De 1 a 60 días</span></form></div>
   ${!S.compras.length ? `<div class="caja"><h3>Cargar la hoja de compras</h3><p>Sube el archivo de la hoja de compras de Sun Glow (termina en .json) para cargar los costos de cada producto y las compras anotadas. Se hace una sola vez.</p><label for="importar">Archivo<input id="importar" type="file" accept=".json,application/json"></label></div>` : ''}
   <div class="lista"><h3>Lo que cuesta cada producto</h3><div class="costos">${rs.map(r => { const c = cuesta(r), us = S.productos.filter(p => p.receta === r.id);
     const pv = [...new Set(us.map(p => p.precio).filter(v => v > 0))];
@@ -577,7 +627,7 @@ Compras() {
 Clientas() {
   const m = new Map();
   [...S.pedidos].reverse().forEach(o => { if (o.estado === 'cancelado') return; const c = o.clienta || {}, cel = (c.cel || '').replace(/\D/g, ''), k = cel || (c.nombre || '').trim().toLowerCase();
-    const x = m.get(k) || { n: c.nombre, cel: c.cel, v: 0, q: 0 }; x.n = c.nombre; x.ciu = c.ciudad || x.ciu; x.q++; x.u = o.items.map(l => l.nombre).join(', '); x.f = o.fecha; if (VENDIDO.includes(o.estado)) x.v += o.total; m.set(k, x); });
+    const x = m.get(k) || { n: c.nombre, cel: c.cel, v: 0, q: 0 }; x.n = c.nombre; x.ciu = c.ciudad || x.ciu; x.q++; x.u = o.items.map(l => l.nombre).join(', '); x.f = o.fecha; if (VENDIDO.includes(o.estado)) x.v += totalReal(o); m.set(k, x); });
   const l = [...m.values()].reverse();
   return `<h2>Clientas</h2><p>Lo que compró cada una, para avisarle cuando llegue algo que combine.</p>
   <div class="lista">${l.length ? l.map(c => `<div class="ped"><div class="lin"><h3>${esc(c.n)}</h3><b class="n">${pesos(c.v)}</b></div><p>${esc(c.u)}</p><p class="q">${[c.cel, c.ciu].filter(Boolean).map(esc).join(' · ')}${c.cel || c.ciu ? '. ' : ''}${c.q} ${c.q === 1 ? 'pedido' : 'pedidos'}, el último ${fechaCorta(c.f)}</p></div>`).join('') : '<p class="vacio">Las clientas aparecen aquí con su primer pedido.</p>'}</div>`;
@@ -626,10 +676,14 @@ async function guardarPedido() {
       items.forEach(x => { const s = ss[req.findIndex(([id]) => id === x.id)]; if (s.data().precio !== x.precio) throw new Error(`Cambió el precio de ${prod(x.id)?.nombre}. Revisa el pedido`); });
       const n = c.exists() ? c.data().n + 1 : 1001;
       tx.set(cRef, { n });
-      ss.forEach((s, i) => tx.update(doc(db, 'productos', req[i][0]), { stock: s.data().stock - req[i][1] }));
+      const lotesPed = {};
+      ss.forEach((s, i) => { const [id, q] = req[i], d = s.data();
+        if (!usaLote(d)) return tx.update(doc(db, 'productos', id), { stock: d.stock - q });
+        const r = sacarLotes(lotesDe(d), q, hoy); if (!r) throw new Error(`Las unidades que quedan de ${d.nombre} están vencidas`);
+        lotesPed[id] = r.sacados; tx.update(doc(db, 'productos', id), { stock: d.stock - q, lotes: r.lotes }); });
       tx.set(doc(db, 'pedidos', String(n)), { num: n, fecha: hoy, at: serverTimestamp(), clienta: { nombre, cel, ciudad }, canal: np.canal, nota, items, total,
         pagos: v > 0 ? [{ v, metodo, fecha: hoy, at: Date.now(), por: S.perfil.nombre }] : [], pagado: v, estado: v >= total ? 'pagado' : v > 0 ? 'apartado' : 'porpagar',
-        creadoPor: S.yo.uid, vendedor: S.perfil.nombre });
+        creadoPor: S.yo.uid, vendedor: S.perfil.nombre, ...(Object.keys(lotesPed).length ? { lotes: lotesPed } : {}) });
       if (webId) tx.update(doc(db, 'solicitudes', webId), { estado: 'pasada', pedido: n, por: S.perfil.nombre, en: serverTimestamp() });
       return n;
     });
@@ -647,7 +701,8 @@ async function cancelar(id) {
       const r = doc(db, 'pedidos', id), s = await tx.get(r); const p = s.data();
       if (!['porpagar', 'apartado', 'pagado'].includes(p.estado)) throw new Error('Ese pedido ya no se puede cancelar');
       const req = [...necesita(p.items)], ss = []; for (const [id] of req) ss.push(await tx.get(doc(db, 'productos', id)));
-      ss.forEach((q, i) => { if (q.exists()) tx.update(doc(db, 'productos', req[i][0]), { stock: q.data().stock + req[i][1] }); });
+      ss.forEach((q, i) => { if (!q.exists()) return; const [pid, n] = req[i], d = q.data();
+        tx.update(doc(db, 'productos', pid), usaLote(d) ? { stock: (d.stock || 0) + n, lotes: meterLotes(lotesDe(d), p.lotes?.[pid]?.length ? p.lotes[pid] : [{ v: '', c: n }]) } : { stock: (d.stock || 0) + n }); });
       tx.update(r, { estado: 'cancelado', canceladoEn: Date.now(), canceladoPor: S.perfil.nombre });
     });
     aviso('Pedido cancelado. Las prendas volvieron al inventario');
@@ -656,6 +711,36 @@ async function cancelar(id) {
 async function ajustarStock(id, nuevo) {
   if (!(Number.isInteger(nuevo) && nuevo >= 0 && nuevo <= 100000)) { document.activeElement?.blur(); aviso('Escribe una cantidad válida'); return pintar(); }
   try { await updateDoc(doc(db, 'productos', id), { stock: nuevo }); } catch (e) { document.activeElement?.blur(); aviso(errorTexto(e)); pintar(); }
+}
+
+async function ajustarLote(id, i, nuevo) {
+  if (!(Number.isInteger(nuevo) && nuevo >= 0 && nuevo <= 100000)) { document.activeElement?.blur(); aviso('Escribe una cantidad válida'); return pintar(); }
+  try {
+    await runTransaction(db, async tx => { const r = doc(db, 'productos', id), s = await tx.get(r), d = s.data(), l = lotesDe(d), v = l[i]?.v;
+      if (!l[i]) throw new Error('El lote cambió. Revisa de nuevo');
+      l[i].c = nuevo; const lotes = juntar(l).sort(ordenLote); tx.update(r, { lotes, stock: lotes.reduce((t, x) => t + x.c, 0) }); });
+    if (nuevo === 0) aviso('Lote sacado del inventario');
+  } catch (e) { document.activeElement?.blur(); aviso(e.code ? errorTexto(e) : e.message); pintar(); }
+}
+async function guardarCambio(ui, aId, aSal, metodo) {
+  await runTransaction(db, async tx => {
+    const r = doc(db, 'pedidos', D.id), s = await tx.get(r), q = s.data();
+    if (!VENDIDO.includes(q.estado)) throw new Error('Ese pedido ya no admite cambios');
+    const de = unidadesActuales(q)[ui]; if (!de) throw new Error('El pedido cambió. Revisa de nuevo');
+    if (de.id === aId && (de.salida || '') === aSal) throw new Error('Escoge una prenda distinta a la que devuelve');
+    const delta = new Map(), mover = (id, n) => { if (id) delta.set(id, (delta.get(id) || 0) + n); };
+    mover(de.id, 1); mover(de.salida, 1); mover(aId, -1); mover(aSal, -1);
+    const snap = {}; for (const id of new Set([...delta.keys(), aId, aSal].filter(Boolean))) { const x = await tx.get(doc(db, 'productos', id)); if (!x.exists()) throw new Error('Uno de los productos ya no existe'); snap[id] = x.data(); }
+    const hoy = hoyISO(), a = snap[aId]; if (!(a.precio > 0)) throw new Error(`${a.nombre} no tiene precio`);
+    if (a.set && !aSal) throw new Error('Escoge la salida que va con el set');
+    for (const [id, n] of delta) { if (!n) continue; const d = snap[id], st = d.stock || 0, ref = doc(db, 'productos', id);
+      if (n < 0) { if (st < -n) throw new Error(`${d.nombre} se agotó`);
+        if (usaLote(d)) { const x = sacarLotes(lotesDe(d), -n, hoy); if (!x) throw new Error(`Las unidades que quedan de ${d.nombre} están vencidas`); tx.update(ref, { stock: st + n, lotes: x.lotes }); }
+        else tx.update(ref, { stock: st + n }); }
+      else tx.update(ref, usaLote(d) ? { stock: st + n, lotes: meterLotes(lotesDe(d), [{ v: q.lotes?.[id]?.[0]?.v || '', c: n }]) } : { stock: st + n }); }
+    const nombre = aSal ? `${a.nombre} con ${snap[aSal].nombre.toLowerCase()}` : a.nombre, dif = a.precio - de.precio;
+    tx.update(r, { cambios: [...(q.cambios || []), { u: ui, de, a: { id: aId, salida: aSal, nombre, precio: a.precio }, dif, metodo: dif ? metodo : '', fecha: hoy, at: Date.now(), por: S.perfil.nombre }] });
+  });
 }
 
 /* ---------- ventanas ---------- */
@@ -674,6 +759,31 @@ function dlgPago(id) {
   abrir('pago', id, `<h2 id="dlg-t">Registrar pago</h2><p>Pedido ${p.num} de ${esc(p.clienta.nombre)}. Falta ${pesos(saldo(p))}.</p>
   <label for="d-v">Valor<input id="d-v" inputmode="numeric" autocomplete="off" value="${miles(saldo(p))}"></label><label for="d-m">Cómo pagó<select id="d-m">${opciones(METODOS, S.np.metodo)}</select></label>`);
   $('#dlg-ok').textContent = 'Registrar pago';
+}
+function dlgCambio(id) {
+  const p = S.pedidos.find(x => x.id === id); if (!p) return; const us = unidadesActuales(p);
+  const ps = S.productos.filter(x => x.activo && x.precio > 0), sal = S.productos.filter(x => x.tipo === 'salida' && x.activo);
+  abrir('cambio', id, `<h2 id="dlg-t">Cambio en el pedido ${p.num}</h2><p>La clienta devuelve una prenda y se lleva otra. El inventario y la ganancia se ajustan solos.</p>
+  <label for="d-de">Devuelve<select id="d-de">${us.map((u, i) => `<option value="${i}">${esc(u.nombre)}</option>`).join('')}</select></label>
+  <label for="d-ca">Se lleva<select id="d-ca">${ps.map(x => `<option value="${x.id}">${esc(x.nombre)}, ${pesos(x.precio)}${x.stock < 1 ? ' (agotado)' : ''}</option>`).join('')}</select></label>
+  <label for="d-cs" id="l-cs">Con la salida<select id="d-cs">${sal.map(x => `<option value="${x.id}">${esc(x.nombre)}${x.stock < 1 ? ' (agotada)' : ''}</option>`).join('')}</select></label>
+  <p class="caja" id="d-dif" aria-live="polite"></p>
+  <label for="d-m" id="l-m">Cómo se pagó la diferencia<select id="d-m">${opciones(METODOS, S.np.metodo)}</select></label>`);
+  $('#dlg-ok').textContent = 'Guardar cambio'; ponerCambio(true);
+}
+function ponerCambio(desdeUnidad) {
+  const p = S.pedidos.find(x => x.id === D.id); if (!p) return; const u = unidadesActuales(p)[+$('#d-de').value];
+  if (desdeUnidad && u) { if (prod(u.id)) $('#d-ca').value = u.id; if (u.salida && prod(u.salida)) $('#d-cs').value = u.salida; }
+  const a = prod($('#d-ca').value), dif = (a?.precio || 0) - (u?.precio || 0);
+  $('#l-cs').hidden = !a?.set; $('#l-m').hidden = !dif;
+  $('#d-dif').textContent = dif > 0 ? `La clienta paga ${pesos(dif)} más.` : dif < 0 ? `Le devuelves ${pesos(-dif)} a la clienta.` : 'Mismo precio: no hay diferencia que cobrar.';
+}
+function dlgLote(id) {
+  const p = prod(id); if (!p) return;
+  abrir('lote', id, `<h2 id="dlg-t">Agregar lote de ${esc(p.nombre)}</h2><p>Las unidades que llegaron juntas y vencen el mismo día.</p>
+  <label for="d-lc">Unidades<input id="d-lc" inputmode="numeric" autocomplete="off"></label>
+  <label for="d-lv">Fecha de vencimiento<span class="q">La que trae el envase</span><input id="d-lv" type="date" min="${hoyISO()}"></label>`);
+  $('#dlg-ok').textContent = 'Agregar lote';
 }
 function dlgCancelar(id) {
   const p = S.pedidos.find(x => x.id === id); if (!p) return;
@@ -734,6 +844,21 @@ async function guardarDlg() {
       S.np.metodo = m; cerrar(); return aviso(v >= saldo(p) ? 'Pago completo. Ya se puede despachar' : `Abono de ${pesos(v)} registrado`);
     }
     if (D.tipo === 'cancelar') { cerrar(); return cancelar(D.id); }
+    if (D.tipo === 'cambio') {
+      const ui = +g('d-de').value, aId = g('d-ca').value, a = prod(aId), aSal = a?.set ? g('d-cs').value : '', m = g('d-m').value;
+      if (!a) return aviso('Escoge qué se lleva la clienta');
+      $('#dlg-ok').disabled = true; await guardarCambio(ui, aId, aSal, m); S.np.metodo = m;
+      cerrar(); return aviso('Cambio guardado. El inventario ya está al día');
+    }
+    if (D.tipo === 'lote') {
+      const c = num(g('d-lc').value), v = g('d-lv').value;
+      if (!(Number.isInteger(c) && c > 0 && c <= 10000)) return mal('d-lc', 'Escribe cuántas unidades llegaron');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return mal('d-lv', 'Escribe la fecha de vencimiento');
+      if (v < hoyISO()) return mal('d-lv', 'Esa fecha ya pasó: ese lote está vencido');
+      await runTransaction(db, async tx => { const r = doc(db, 'productos', D.id), s = await tx.get(r), d = s.data(), lotes = meterLotes(lotesDe(d), [{ v, c }]);
+        tx.update(r, { lotes, stock: lotes.reduce((t, x) => t + x.c, 0) }); });
+      cerrar(); return aviso(`Lote de ${c} agregado`);
+    }
     if (D.tipo === 'producto') {
       const nombre = g('d-n').value.trim(), precio = g('d-p').value.trim() ? Math.round(num(g('d-p').value)) : 0, antes = g('d-an').value.trim() ? Math.round(num(g('d-an').value)) : 0, receta = g('d-r').value, f = g('d-f').value, activo = g('d-a').checked, set = g('d-set').checked;
       if (!nombre) return mal('d-n', 'Escribe el nombre');
@@ -790,7 +915,7 @@ document.addEventListener('submit', e => {
   }
 });
 document.addEventListener('input', e => { const t = e.target;
-  if (t.closest('#panel') && t.id && !t.dataset.stin && t.type !== 'search') S.f[t.id] = t.value;
+  if (t.closest('#panel') && t.id && !t.dataset.stin && !t.dataset.lote && t.type !== 'search') S.f[t.id] = t.value;
   if (t.id === 'busca') { S.busca = t.value; pintar(); }
   if (t.dataset.pn !== undefined) D.partes[+t.dataset.pn].n = t.value;
   if (t.dataset.pv !== undefined) { D.partes[+t.dataset.pv].v = num(t.value) || 0; $('#d-tot').textContent = 'Total: ' + pesos(D.partes.reduce((s, x) => s + (+x.v || 0), 0)); }
@@ -799,6 +924,10 @@ document.addEventListener('change', e => { const t = e.target;
   if (t.id === 'importar' && t.files?.[0]) return importar(t.files[0]);
   if (t.id === 'np-can') S.np.canal = t.value; if (t.id === 'np-met') S.np.metodo = t.value;
   if (t.dataset.stin) { const p = prod(t.dataset.stin), v = num(t.value); if (p && v !== p.stock) ajustarStock(p.id, v); }
+  if (t.dataset.lote) { const [id, i] = t.dataset.lote.split('|'), p = prod(id), v = num(t.value); if (p && v !== lotesDe(p)[+i]?.c) ajustarLote(id, +i, v); }
+  if (t.id === 'd-de') ponerCambio(true); if (t.id === 'd-ca') ponerCambio(false);
+  if (t.id === 'plazo') { const v = num(t.value); if (!(Number.isInteger(v) && v >= 1 && v <= 60)) { t.blur(); aviso('Escribe un plazo de 1 a 60 días'); return pintar(); }
+    updateDoc(doc(db, 'config', 'negocio'), { plazo: v }).then(() => aviso(`Plazo para separar: ${v} días`)).catch(err => aviso(errorTexto(err))); }
   if (t.id === 'comision' || t.id === 'abono') { const v = num(t.value); if (!(Number.isInteger(v) && v >= 0 && v <= 100)) { t.blur(); aviso('Escribe un porcentaje de 0 a 100'); return pintar(); }
     updateDoc(doc(db, 'config', 'negocio'), { [t.id]: v }).then(() => aviso(t.id === 'comision' ? `Comisión: ${v}%` : `Abono sugerido: ${v}%`)).catch(err => aviso(errorTexto(err))); }
 });
@@ -832,6 +961,8 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   if (d.mas) { const p = prod(d.mas); if (!p || libres(p) < 1) return; if (p.set) return dlgSalida(p.id); sumarLinea(p.id, ''); return pintar(); }
   if (d.menos) { const l = [...S.carrito].reverse().find(x => x.id === d.menos && x.q > 0); if (l) l.q--; S.carrito = S.carrito.filter(x => x.q > 0); if (!S.carrito.length) S.desdeWeb = null; return pintar(); }
   if (d.webPasar) return pasarWeb(d.webPasar);
+  if (d.cambio) return dlgCambio(d.cambio);
+  if (d.nuevolote) return dlgLote(d.nuevolote);
   if (b.id === 'soltar-web') { S.desdeWeb = null; S.np.canal = 'WhatsApp'; return pintar(); }
   if (d.webDesc) { const w = S.web.find(x => x.id === d.webDesc); if (!w) return; D.tipo = 'webdesc'; D.id = w.id;
     $('#f-dlg').innerHTML = `<h2 id="dlg-t">¿Descartar este pedido de la página?</h2><p>${esc(w.clienta?.nombre)}, ${codWeb(w)}. Úsalo si es repetido, de prueba o si la clienta ya no lo quiere. No se descuenta nada del inventario.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="b c peligro" id="web-desc-si">Sí, descartar</button><button type="button" class="b c s" id="dlg-no">No</button></div>`;
